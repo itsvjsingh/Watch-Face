@@ -12,7 +12,17 @@
 Every face has a dim always-on screen. The sun marks sunrise and the moon marks sunset. The weather icon turns into a
 moon on a clear night. If the watch does not give a face altitude or readiness, calories or steps take that place.
 
-## Put a face on the watch
+## Put a face on the watch (no computer)
+
+Works while this repository is public and `install/` is on the `main` branch.
+
+1. Zepp app > Profile > Settings > About: tap the Zepp icon 7 times (Developer Mode).
+2. Show `install/all-qr-codes.png` on another screen, one code at a time.
+3. Zepp app > your watch > Developer Mode > Scan, scan the code, Install.
+
+The files in `install/` are built with `zeus build` in each face's folder: rebuild them after a change to a face.
+
+## From a computer
 
 Once, on the phone: Zepp app > Profile > Settings > About, tap the Zepp icon 7 times (Developer Mode).
 
