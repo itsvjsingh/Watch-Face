@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 import scene as a, scene3 as c
 ROOT = Path(__file__).resolve().parents[2]; IMG = ROOT / "faces" / os.environ.get("FACE", "5-akash") / "assets/trex3pro44"
-VAL = dict(WEATHER_CURRENT=22, WEATHER_HIGH=31, WEATHER_LOW=18, STEP=8034, HEART=72, BATTERY=67, CAL=650, SPO2=98, UVI=3, SUN_RISE="07:09", SUN_SET="18:08", DISTANCE="6.2", SEC=36); PCT = dict(STEP=.8, BATTERY=.67)
+VAL = dict(HUMIDITY=60, WEATHER_CURRENT=22, WEATHER_HIGH=31, WEATHER_LOW=18, STEP=8034, HEART=72, BATTERY=67, CAL=650, SPO2=98, UVI=3, SUN_RISE="07:09", SUN_SET="18:08", DISTANCE="6.2", SEC=36); PCT = dict(STEP=.8, BATTERY=.67)
 cache = {}
 def pic(n):
     if n not in cache: cache[n] = Image.open(IMG / n).convert("RGBA")
