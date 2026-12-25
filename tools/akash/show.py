@@ -25,9 +25,10 @@ def draw(s, level="ONLY_NORMAL", frame=5, val=VAL):
         elif k == "IMG_ANIM": put(f"{o['anim_path']}/{o['anim_prefix']}_{frame % o['anim_size']}.png", o["x"], o["y"])
         elif k == "IMG_TIME":
             for p in ("hour", "minute"):
+                if p + "_startX" not in o: continue
                 x = o[p + "_startX"]
                 for ch in f"{t[p]:02d}": x += put(o[p + "_array"][int(ch)], x, o[p + "_startY"]) + o[p + "_space"]
-            if "second_startX" in o: x = o["second_startX"]; [x := x + put(o["second_array"][int(ch)], x, o["second_startY"]) for ch in f"{val.get('SEC', 36):02d}"]
+            if "second_startX" in o: x = o["second_startX"]; [x := x + put(o["second_array"][int(ch)], x, o["second_startY"]) + o.get("second_space", 0) for ch in f"{val.get('SEC', 36):02d}"]
         elif k == "IMG_WEEK": put(o["week_en"][t["week"] - 1], o["x"], o["y"])
         elif k == "IMG_DATE":
             if "day_startX" in o:

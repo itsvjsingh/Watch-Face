@@ -9,6 +9,7 @@ const code = fs.readFileSync(`faces/${process.env.FACE || '5-akash'}/watchface/i
 function watch(s) {
   const said = []; let made = []; let on = {}; let resume = null; const timers = new Map(); let id = 0
   const clock = { ...read(s), event: names('event'), last: Number(process.env.HEART || 72), curAirIconIndex: process.env.WEATHER ? Number(process.env.WEATHER) : undefined, addEventListener(e, f) { on[e] = f } }
+  if (process.env.TODAY) Object.defineProperty(clock, 'today', { get: () => Array.from({ length: clock.hour * 60 + clock.minute }, (_, m) => { const h = m / 60; const b = (c, w, a) => a * Math.exp(-(((h - c) / w) ** 2)); return m % 97 === 0 ? 0 : Math.round(52 + (h > 6.2 && h < 23 ? 17 : 0) + b(7.1, 0.35, 78) + b(9.2, 0.5, 18) + b(13.4, 0.5, 22) + b(18.7, 0.42, 58) + 5 * Math.sin(m / 13) + 4 * Math.sin(m / 31)) }) })
   const hmUI = { widget: names('widget'), align: names('align'), show_level: names('show'), prop: names('prop'), data_type: names('type'), anim_status: names('anim'),
     createWidget(type, o) {
       if (type === 'widget.WIDGET_DELEGATE') { resume = o.resume_call; return {} }
@@ -19,7 +20,7 @@ function watch(s) {
   const timer = { createTimer(d, r, f) { timers.set(++id, f); return id }, stopTimer(i) { timers.delete(i) } }
   let face; vm.runInNewContext(code, { hmUI, timer, hmSensor: { id: names('id'), createSensor: () => clock }, console: { log: m => said.push(m) }, WatchFace: f => { face = f } })
   face.onInit(); face.build()
-  const shot = () => ({ time: { ...clock }, said: [...said], widgets: made.filter(w => w.on).map(w => ({ type: w.type, o: { ...w.o }, anim: w.anim })), all: made.length })
+  const shot = () => ({ time: { ...clock, today: undefined }, said: [...said], widgets: made.filter(w => w.on).map(w => ({ type: w.type, o: { ...w.o }, anim: w.anim })), all: made.length })
   return { sleep() { made.forEach(w => { if (w.anim) w.anim = 'anim.STOP' }) }, shot, go(s) { Object.assign(clock, read(s)); if (process.env.VARY) { clock.last = 60 + (clock.hour * 37 + clock.minute * 3) % 130; clock.curAirIconIndex = (clock.day + clock.hour) % 29; on['event.LAST']?.() } on['event.MINUTEEND'](); resume() }, rest() { [...timers.values()].forEach(f => f()) }, end() { face.onDestroy() } }
 }
 const out = []
