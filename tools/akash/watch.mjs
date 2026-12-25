@@ -5,10 +5,10 @@ import vm from 'node:vm'
 const times = JSON.parse(process.argv[2]); const walk = process.argv[3] === 'walk'
 const names = p => new Proxy({}, { get: (_, k) => `${p}.${String(k)}` })
 const read = s => { const [d, h] = s.split('T'); const [year, month, day] = d.split('-').map(Number); const [hour, minute] = h.split(':').map(Number); return { year, month, day, hour, minute, week: new Date(Date.UTC(year, month - 1, day)).getUTCDay() || 7 } }
-const code = fs.readFileSync('faces/5-akash/watchface/index.js', 'utf8')
+const code = fs.readFileSync(`faces/${process.env.FACE || '5-akash'}/watchface/index.js`, 'utf8')
 function watch(s) {
   const said = []; let made = []; let on = {}; let resume = null; const timers = new Map(); let id = 0
-  const clock = { ...read(s), event: names('event'), addEventListener(e, f) { on[e] = f } }
+  const clock = { ...read(s), event: names('event'), last: 72, addEventListener(e, f) { on[e] = f } }
   const hmUI = { widget: names('widget'), align: names('align'), show_level: names('show'), prop: names('prop'), data_type: names('type'), anim_status: names('anim'),
     createWidget(type, o) {
       if (type === 'widget.WIDGET_DELEGATE') { resume = o.resume_call; return {} }
@@ -19,7 +19,7 @@ function watch(s) {
   const timer = { createTimer(d, r, f) { timers.set(++id, f); return id }, stopTimer(i) { timers.delete(i) } }
   let face; vm.runInNewContext(code, { hmUI, timer, hmSensor: { id: names('id'), createSensor: () => clock }, console: { log: m => said.push(m) }, WatchFace: f => { face = f } })
   face.onInit(); face.build()
-  const shot = () => ({ time: { ...clock }, said: [...said], widgets: made.filter(w => w.on).map(w => ({ type: w.type, o: w.o, anim: w.anim })), all: made.length })
+  const shot = () => ({ time: { ...clock }, said: [...said], widgets: made.filter(w => w.on).map(w => ({ type: w.type, o: { ...w.o }, anim: w.anim })), all: made.length })
   return { sleep() { made.forEach(w => { if (w.anim) w.anim = 'anim.STOP' }) }, shot, go(s) { Object.assign(clock, read(s)); on['event.MINUTEEND'](); resume() }, rest() { [...timers.values()].forEach(f => f()) }, end() { face.onDestroy() } }
 }
 const out = []

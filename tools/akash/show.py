@@ -2,13 +2,13 @@
 
     python tools/akash/show.py     -> previews/akash-watch.png, akash-watch.gif, and the checks
 """
-import json, math, subprocess, sys
+import json, math, os, subprocess, sys
 from datetime import datetime, timedelta
 from pathlib import Path
 from PIL import Image, ImageDraw
 import scene as a, scene3 as c
-ROOT = Path(__file__).resolve().parents[2]; IMG = ROOT / "faces/5-akash/assets/trex3pro44"
-VAL = dict(WEATHER_CURRENT=22, WEATHER_HIGH=31, WEATHER_LOW=18, STEP=8034, HEART=72, BATTERY=67, CAL=650, SPO2=98, UVI=3); PCT = dict(STEP=.8, BATTERY=.67)
+ROOT = Path(__file__).resolve().parents[2]; IMG = ROOT / "faces" / os.environ.get("FACE", "5-akash") / "assets/trex3pro44"
+VAL = dict(WEATHER_CURRENT=22, WEATHER_HIGH=31, WEATHER_LOW=18, STEP=8034, HEART=72, BATTERY=67, CAL=650, SPO2=98, UVI=3, SUN_RISE="07:09", SUN_SET="18:08"); PCT = dict(STEP=.8, BATTERY=.67)
 cache = {}
 def pic(n):
     if n not in cache: cache[n] = Image.open(IMG / n).convert("RGBA")
@@ -33,10 +33,11 @@ def draw(s, level="ONLY_NORMAL", frame=5, val=VAL):
                 x = o["day_startX"]
                 for ch in f"{t['day']:02d}": x += put(o["day_en_array"][int(ch)], x, o["day_startY"])
             else: put(o["month_en_array"][t["month"] - 1], o["month_startX"], o["month_startY"])
-        elif k == "IMG_LEVEL": put(o["image_array"][(28 if night else 3) if ty == "WEATHER_CURRENT" else max(0, math.ceil(PCT[ty] * 10) - 1)], o["x"], o["y"])
+        elif k == "IMG_LEVEL": put(o["image_array"][(28 if night else 3) if ty == "WEATHER_CURRENT" else min(4, val["UVI"] // 3) if ty == "UVI" else max(0, math.ceil(PCT[ty] * len(o["image_array"])) - 1)], o["x"], o["y"])
         elif k == "TEXT_IMG":
-            x = o["x"]
-            for ch in str(val[ty]): x += put(o["negative_image"] if ch == "-" else o["font_array"][int(ch)], x, o["y"])
+            x = o["x"]; tx = str(val[ty])
+            if "w" in o: x += max(0, round((o["w"] - sum(pic(o["font_array"][0]).width for _ in tx) - (pic(o["unit_en"]).width if "unit_en" in o else 0)) / 2))
+            for ch in tx: x += put(o["negative_image"] if ch == "-" else o["dot_image"] if ch == ":" else o["font_array"][int(ch)], x, o["y"])
             if "unit_en" in o: x += put(o["unit_en"], x, o["y"])
             end.append((ty, o["x"], x, o["y"]))
     m = Image.new("L", (466 * 2,) * 2); ImageDraw.Draw(m).ellipse((0, 0, 931, 931), fill=255); out = Image.new("RGB", (466, 466)); out.paste(im.convert("RGB"), (0, 0), m.resize((466, 466))); return out, end
