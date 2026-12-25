@@ -10,6 +10,8 @@
 
 ![Live Sky](previews/live-sky-watch.png)
 
+![Summit Day](previews/summit-day-watch.png)
+
 ![One Turn](previews/one-turn-watch.png)
 
 | Folder | Face | Shows |
@@ -23,6 +25,7 @@
 | `faces/7-seven-days` | Seven Days | a moving landscape for each day of the week, moonlit after dark, with rain falling on it when it rains; from 22:00 to 06:00 the dim screen keeps only the time, heart rate and battery over the dimmed photo; time with seconds, date, weather with high and low and the real phase of the Moon, UV, SpO2, heart rate in the colour of its zone, steps, distance, kcal, next sunrise or sunset, battery |
 | `faces/8-live-sky` | Live Sky | the sky outside, moving: sun, cloud, rain, thunder, fog, snow, sunrise, sunset, stars; time, date, weather with high and low and the real phase of the Moon, UV, humidity, how far the day or the night has gone, steps, heart rate in the colour of its zone, kcal, SpO2, battery; from 22:00 to 06:00 the dim screen shows less |
 | `faces/9-one-turn` | One Turn | the Earth over India lit by the real sun, city lights after dark; the day's heart rate as a ring of 24 hours; time with seconds, date, weather and the real phase of the Moon, heart rate, SpO2, steps, next sunrise or sunset, battery; dim: outlined hours, minutes that run into lines, the evening look of the Earth, and only date, weather, heart rate, sun and battery |
+| `faces/10-summit-day` | Summit Day | your steps climb Everest: from Camp 1 to the top at 10,000 steps, with the height reached on the mountain (not your real altitude); the mountain in the light of the real sun and Moon; time with seconds, date, weather and the real phase of the Moon, heart rate, steps, battery, next sunrise or sunset, SpO2; dim: the ridge, the route and the time in outline |
 
 Every face has a dim always-on screen. The sun marks sunrise and the moon marks sunset. The weather icon turns into a
 moon on a clear night. If the watch does not give a face altitude, calories take that place.
@@ -75,6 +78,9 @@ photos are in `tools/sky/CREDITS.md`.
 
 One Turn: `python tools/turn/build.py` makes it (needs `pip install scipy` too), `python tools/turn/show_turn.py` checks it. Where its pictures of the Earth come from is in
 `tools/turn/CREDITS.md`.
+
+Summit Day: `python tools/climb/build.py` makes it (needs `pip install scipy` too), `python tools/climb/show_climb.py` checks it. Its heights and
+satellite picture are credited in `tools/climb/CREDITS.md`.
 
 Akash is made on its own: `python tools/akash/build.py` draws it, `python tools/akash/show.py` runs it in a stand-in watch,
 checks it over a year of dates and draws `previews/akash-watch.png` (needs `pip install numpy imagequant`).
