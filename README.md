@@ -56,7 +56,7 @@ The layout is in `tools/make_faces.py`. It rewrites faces 1 to 4 and their `prev
     node tools/check_faces.mjs
 
 Deep Sea: `python tools/ship/build.py` makes it, `python tools/ship/show_ship.py` checks it. Its pictures come from a 3D model,
-`tools/ship/sea.py` (needs Blender's `bpy`).
+`tools/ship/sea.py`, and `tools/ship/dim.py` for the dim screen (needs Blender's `bpy`).
 
 Akash is made on its own: `python tools/akash/build.py` draws it, `python tools/akash/show.py` runs it in a stand-in watch,
 checks it over a year of dates and draws `previews/akash-watch.png` (needs `pip install numpy imagequant`).

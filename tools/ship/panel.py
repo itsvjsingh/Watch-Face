@@ -32,11 +32,11 @@ def arc(a0,a1,k,c0,c1,dim,n=20):
 def base(pic,dim=False,night=False):
     """Ship, glass, labels and icons: all that never changes."""
     up=lambda q:q.resize((W,W),Image.LANCZOS).transform((W,W),Image.AFFINE,(1,0,0,0,1,12*M)); R=Path(__file__).resolve().parent/'render'
-    if dim: d0=np.array(up(Image.open(R/'dim.webp').convert('RGBA')),float); im=Image.fromarray((((d0[...,:3]/255)**.8*1.15).clip(0,1)*d0[...,3:]).astype('u1'))
+    if dim: d0=np.array(up(Image.open(R/'dim.webp').convert('RGBA')).transform((W,W),Image.AFFINE,(1,0,10*M,0,1,0)),float); im=Image.fromarray((((d0[...,:3]/255)**.88*1.12).clip(0,1)*d0[...,3:]).astype('u1'))
     else:
         a=np.array(up(Image.open(R/f'{pic}.jpg').convert('RGB')),float)*dict(night=.9,dawn=1.75,dusk=1.8).get(pic,1); a=255*np.tanh(a/255) if pic in ('dawn','dusk') else a; a[453*M:]=a[453*M-1-np.arange(W-453*M)]; a*=(1-.55*np.clip((yy-255)/70,0,1))[...,None]
         a*=(1-.42*np.exp(-(np.clip(abs(xx-162)-112,0,None)/16)**2-(np.clip(abs(yy-252)-26,0,None)/13)**2))[...,None]; im=Image.fromarray(a.astype('u1'))
-    for m in SH: im=glass(im,m,'#8fb9d3',dim)
+    for m,c in zip(SH,('#ff963c','#ff5468','#50bef5') if dim else ('#8fb9d3',)*3): im=glass(im,m,c,dim)
     for q in (arc(171,117,None,0,0,dim),arc(9,63,None,0,0,dim)): im.paste(q,(0,0),q)
     d=ImageDraw.Draw(im); g='#b7cfdd' if not dim else '#8e9ba6'; T=lambda x,y,s,z,c,an='mm': d.text((x*M,y*M),s,font=f(z),fill=c,anchor=an); w='#ffffff' if not dim else '#e9edf0'
     def ic(k,x,y,s,c): im.paste(Image.new('RGB',(s*M,s*M),c),(int((x-s/2)*M),int((y-s/2)*M)),b.icons(k,s).resize((s*M,s*M)))

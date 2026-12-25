@@ -42,13 +42,13 @@ def small(l):
             for j, c in enumerate(cols): on = j <= i if upto else j == i; d.rounded_rectangle((j * (wd + gap) * M, 0, (j * (wd + gap) + wd) * M - 1, h * M - 1), 2 * M, fill=c if on else tuple(int(v * (.22 if dim else .32)) for v in p.hx(c)))
             save(im.resize((im.width // M, h), Image.LANCZOS), f"{name}_{l}/{i}")
     five = ("#5fd0f5", "#6fe3a1", "#ffe066", "#ff9f43", "#ff5d6c"); cells(five, 5, 11, 2, 5, "zone", False); cells(five[1:2] + five[2:] + ("#c77dff",), 5, 6, 2, 9, "uv", True)
-    for i in range(29): save(mf.weather(i, 44, *(("#dfe9f0", "#ffd23f", "#5fd0f5") if not dim else ("#cfd6dc",) * 3), 2 if dim else 0), f"weather_{l}/{i}")
+    for i in range(29): save(mf.weather(i, 44, *(("#dfe9f0", "#ffd23f", "#5fd0f5") if not dim else ("#cfd6dc", "#ffd23f", "#5fd0f5")), 2 if dim else 0), f"weather_{l}/{i}")
 TC = cell(91) - 2; GAP = 22; TOT = 4 * TC + GAP; HX = 294 - TOT; MX = HX + 2 * TC + GAP; p.CO = HX + 2 * TC + GAP / 2
 def run(j): j[0](j[1])
 if __name__ == "__main__":
     shutil.rmtree(OUT, ignore_errors=True); IMG.mkdir(parents=True)
     with Pool(4) as q: q.map(run, [(sea, x) for x in ("dawn", "day", "dusk", "night", "dim")] + [(gauges, "n"), (gauges, "d"), (small, "n"), (small, "d")], 1)
-    src = ROOT / "faces/2-red-slash"; shutil.copy(src / "app.js", OUT); shutil.copytree(src / "shared", OUT / "shared"); d = json.loads((src / "app.json").read_text()); d["app"].update(appId=1048106, appName="Deep Sea", description="A container ship at sea, by dawn, day, sunset and night"); d["i18n"]["en-US"]["appName"] = "Deep Sea"; (OUT / "app.json").write_text(json.dumps(d, indent=2) + "\n")
+    src = ROOT / "faces/2-red-slash"; shutil.copy(src / "app.js", OUT); shutil.copytree(src / "shared", OUT / "shared"); d = json.loads((src / "app.json").read_text()); d["app"].update(appId=1048106, version=dict(code=2, name="1.0.1"), appName="Deep Sea", description="A container ship at sea, by dawn, day, sunset and night"); d["i18n"]["en-US"]["appName"] = "Deep Sea"; (OUT / "app.json").write_text(json.dumps(d, indent=2) + "\n")
     js = (Path(__file__).parent / "index.template.js").read_text(); wk = 318 + math.ceil(p.f(13).getlength("WEEK ") / M)
     for a, v in (("@HX", HX), ("@MX", MX), ("@TY", 213), ("@MOX", 318 + 2 * cell(25) + 6), ("@WX2", wk + cell(13)), ("@WX", wk)): js = js.replace(a, str(v))
     (OUT / "watchface").mkdir(); (OUT / "watchface/index.js").write_text(js); import show
