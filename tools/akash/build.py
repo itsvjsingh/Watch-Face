@@ -20,7 +20,6 @@ SKY_H, F0, F1 = 236, 56, 262                          # sky picture 0-236; hills
 THEMES = ("christmas", "newyear", "winter"); PHASES = ("night", "dawn", "low", "day", "dusk")
 ACC = dict(christmas="#e9c891", newyear="#f3b7a4", winter="#a9c8f0")
 GROUND = dict(christmas="#0b1730", newyear="#170f24", winter="#0c1828")
-RING = (7 * 60 + 9, 18 * 60 + 14)                     # sunrise and sunset around these weeks
 #            top        middle     horizon    haze       front      snow       far hills
 P = dict(night=("#050a1c", "#13244a", "#3c5580", "#7088b4", "#0a1428", "#e6eefc", "#8ea6cc"), dawn=("#1c2450", "#75578a", "#e59a84", "#c79aa6", "#161a33", "#f5cdc4", "#9a8fb4"),
          low=("#3b6ea6", "#a9b3c4", "#ffcf94", "#e3bf9e", "#1a2a3a", "#ffe6c8", "#a7a9bd"), day=("#24609f", "#71a5cf", "#cfe2ee", "#b9d0e0", "#143038", "#ffffff", "#8aa4c0"),
@@ -195,9 +194,7 @@ def theme_marks(th):
     for k, s in (("shoe", 24), ("heart", 24), ("bolt", 24), ("flame", 19), ("spo2", 19), ("uv", 19)): q = Image.new("RGBA", (s * K, s * K), acc); q.putalpha(b.icons(k, s)); save(q.resize((s, s), Image.LANCZOS), f"{th}/icons/{k}")
     for k, a0, a1, x0 in (("steps", 172, 127, 0), ("battery", 8, 53, 346)):
         for i in range(10):
-            pt = lambda z0, z1: [(233 + 211 * C(R(z)), 233 + 211 * N(R(z))) for z in np.linspace(z0, z1, 40)]; q = Image.new("RGBA", (Z, Z))
-            for mk, cc in ((Pen().line(pt(a1, a0), 7).im, "#4a4d58"), (Pen().line(pt(a1, a1 + (a0 - a1) * (i + 1) / 10), 7).im, acc)): L = Image.new("RGBA", (Z, Z), cc); L.putalpha(mk); q.alpha_composite(L)
-            save(q.crop((x0 * K, 256 * K, (x0 + 120) * K, 410 * K)).resize((120, 154), Image.LANCZOS), f"{th}/{k}/{i}")
+            save(bar(a0, a1, x0, (1, "#4a4d58"), ((i + 1) / 10, acc)), f"{th}/{k}/{i}")
     notes = [("MERRY CHRISTMAS" if i == 0 else f"{i} DAY{'S' * (i > 1)} TO CHRISTMAS") for i in range(8)] if th == "christmas" else [("HAPPY NEW YEAR" if i == 0 else f"{i} DAY{'S' * (i > 1)} TO NEW YEAR") for i in range(7)] if th == "newyear" else []
     for i, s in enumerate(notes): save(word(s, 11, acc), f"{th}/note_n/{i}"); save(word(s, 13, mix(acc, "#000000", .1)), f"{th}/note_d/{i}")
 def common(_):
@@ -210,12 +207,15 @@ def common(_):
         for s in ((21, 20, 18) if lv == "n" else (23, 24)): font_set(f"num{s}_{lv}", s, c2)
     for k in ("shoe", "heart", "bolt"): q = Image.new("RGBA", (24 * K, 24 * K), "#9a9da6"); q.putalpha(b.icons(k, 24)); save(q.resize((24, 24), Image.LANCZOS), f"icons_d/{k}")
     for n, p in (("up", [(1, 16), (6, 5), (11, 16)]), ("down", [(1, 5), (11, 5), (6, 16)])): save(paint_box(Pen().poly(p).im, "#8a8d96", 0, 0, 12, 20), n)
-    q = Image.new("RGBA", (Z, Z)); an = lambda v: 90 + v / 4
-    for x0, x1, h in ((0, RING[0], "#6473d0"), (RING[0], RING[1], "#e0b04a"), (RING[1], 1440, "#6473d0")): L = Image.new("RGBA", (Z, Z), h); L.putalpha(Pen().arc(233, 233, 230, an(x0) + .6, an(x1) - .6, 3.6).im.point(lambda v: int(v * .55))); q.alpha_composite(L)
-    save(clear(np.array(q.resize((S, S), Image.LANCZOS), float), 64), "ring"); yy, xx = np.mgrid[0:28, 0:28] + .5; e = np.hypot(xx - 14, yy - 14); save(clear(rgba("#ffffff", np.maximum(np.clip(5 - e, 0, 1), .5 * np.exp(-(e / 7) ** 2)) * 255), 64), "now_n"); save(clear(rgba("#ffffff", np.clip(3.4 - e, 0, 1) * 255), 32), "now_d")
+    for name, a0, a1, x0 in (("left", 172, 127, 0), ("right", 8, 53, 346)): save(bar(a0, a1, x0, (1, "#4a4d58")), f"track_{name}")
+def bar(a0, a1, x0, *parts):
+    """A curved bar close to the edge of the screen, filled from its lower end."""
+    q = Image.new("RGBA", (Z, Z))
+    for k, h in parts: L = Image.new("RGBA", (Z, Z), h); L.putalpha(Pen().line([(233 + 225 * C(R(z)), 233 + 225 * N(R(z))) for z in np.linspace(a1, a1 + (a0 - a1) * k, 40)], 8).im); q.alpha_composite(L)
+    return q.crop((x0 * K, 256 * K, (x0 + 120) * K, 422 * K)).resize((120, 166), Image.LANCZOS)
 def run(j): f, x = j; f(x)
 def write_app():
-    src = mf.ROOT / "faces" / "2-red-slash"; shutil.copy(src / "app.js", OUT); shutil.copytree(src / "shared", OUT / "shared", dirs_exist_ok=True); d = json.loads((src / "app.json").read_text()); d["app"].update(appId=1048105, appName="Akash", description="A living sky: sun, moon, seasons and festivals"); d["app"]["version"] = {"code": 3, "name": "1.0.2"}; d["i18n"]["en-US"]["appName"] = "Akash"; (OUT / "app.json").write_text(json.dumps(d, indent=2) + "\n")
+    src = mf.ROOT / "faces" / "2-red-slash"; shutil.copy(src / "app.js", OUT); shutil.copytree(src / "shared", OUT / "shared", dirs_exist_ok=True); d = json.loads((src / "app.json").read_text()); d["app"].update(appId=1048105, appName="Akash", description="A living sky: sun, moon, seasons and festivals"); d["app"]["version"] = {"code": 4, "name": "1.0.3"}; d["i18n"]["en-US"]["appName"] = "Akash"; (OUT / "app.json").write_text(json.dumps(d, indent=2) + "\n")
     (OUT / "watchface").mkdir(exist_ok=True); js = (mf.ROOT / "tools/akash/index.template.js").read_text(); at = {t: [[round(233 - Image.open(IMG / t / f"note_{l}/{i}.png").width / 2) for i in range(len(list((IMG / t / f"note_{l}").glob("*.png"))))] for l in "nd"] for t in THEMES if (IMG / t / "note_n").exists()}
     old = [l for l in js.splitlines() if l.startswith("const NOTE = {}")][0]; (OUT / "watchface/index.js").write_text(js.replace(old, "const NOTE = " + json.dumps(at)))
 if __name__ == "__main__":

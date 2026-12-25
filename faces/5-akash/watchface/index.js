@@ -106,7 +106,6 @@ const look = t => {
   const s = place(sun)
   const m = place(moon)
   const dark = phase === 'night' || phase === 'dawn' || phase === 'dusk'
-  const a = ((90 + (t.hour * 60 + t.minute) / 4) * D)
   const box = (src, x, y, w, on) => ({ on, o: { x: Math.round(x - w / 2), y: Math.round(y - w / 2), w, h: w, src } })
   const face = `${Math.round(age * 30) % 30}.png`
   const up = moon >= 0 && lit > 0.02
@@ -120,10 +119,8 @@ const look = t => {
     sun: box(phase === 'day' ? 'sun_high.png' : 'sun_low.png', s.x, s.y, 220, sun >= 0),
     glow: box(`glow/${lit > 0.7 ? 2 : lit > 0.35 ? 1 : 0}.png`, m.x, m.y, 220, up && dark),
     moon: box(`moon_${dark ? 'night' : 'day'}/${face}`, m.x, m.y, 56, up),
-    now: box('now_n.png', 233 + 228 * Math.cos(a), 233 + 228 * Math.sin(a), 28, true),
     dimSun: box('sun_dim.png', s.x, s.y, 56, sun >= 0),
-    dimMoon: box(`moon_dim/${face}`, m.x, m.y, 56, up && sun < 0),
-    dimNow: box('now_d.png', 233 + 228 * Math.cos(a), 233 + 228 * Math.sin(a), 28, true)
+    dimMoon: box(`moon_dim/${face}`, m.x, m.y, 56, up && sun < 0)
   }
 }
 
@@ -218,8 +215,8 @@ const draw = v => {
     const m = MOVES[v.move]
     moving = add(hmUI.widget.IMG_ANIM, { x: m.x, y: m.y, anim_path: `move/${v.move}`, anim_prefix: 'f', anim_ext: 'png', anim_fps: m.fps, anim_size: m.n, repeat_count: 0, anim_repeat: true, anim_status: hmUI.anim_status ? hmUI.anim_status.START : 1, show_level: N })
   }
-  img(N, 0, 0, 'ring.png')
-  sky('now', N)
+  img(N, 0, 256, 'track_left.png') // the empty bars: the watch draws nothing over them when there are hardly any steps
+  img(N, 346, 256, 'track_right.png')
   level10('STEP', 0, 'steps')
   level10('BATTERY', 346, 'battery')
 
@@ -249,7 +246,6 @@ const draw = v => {
   sky('dimSun', A)
   sky('dimMoon', A)
   img(A, 0, 56, `dim/${th}.png`)
-  sky('dimNow', A)
   clock(A, 'd')
   date(A, 'd', 74, 343, 58, 34)
   weather(A, 'd', 246, 337)
