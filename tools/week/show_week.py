@@ -8,7 +8,10 @@ st = lambda d: d.strftime("%Y-%m-%dT%H:%M"); bad = []; names = set(); t0 = datet
 Y = [t0 + timedelta(days=i // 4, hours=(i * 6 + i // 4 * 5) % 24, minutes=17) for i in range(366 * 4)]; off = 0
 for s, t in zip(show.run([st(t) for t in Y]), Y):
     names |= show.pictures(s); bad += s["said"]; src = [w["o"].get("src", "") for w in s["widgets"]]; ist = t.replace(tzinfo=a.IST); alt = a.sun_alt(ist)
-    if f"day/n{t.weekday()}.png" not in src or f"day/d{t.weekday()}.png" not in src: bad.append(("wrong day", t))
+    if f"day/n{t.weekday()}.png" not in src or f"day/{'q' if t.hour >= 22 or t.hour < 6 else 'd'}{t.weekday()}.png" not in src: bad.append(("wrong day", t))
+    aod = [w["o"].get("type") for w in s["widgets"] if w["o"].get("show_level") == "show.ONAL_AOD"]
+    q = not 6 <= t.hour < 22
+    if (q and sorted(filter(None, aod)) != ["type.BATTERY", "type.BATTERY", "type.HEART"]) or (not q and "type.STEP" not in aod): bad.append(("night screen", t, aod))
     if abs(alt + 5) > 1 and ("night.png" in src) != (alt < -5): bad.append(("night", t, alt))
     ty = {w["o"].get("type") for w in s["widgets"]}
     if abs(alt) > 1 and (f"type.SUN_{'SET' if alt > 0 else 'RISE'}" not in ty or f"type.SUN_{'RISE' if alt > 0 else 'SET'}" in ty): bad.append(("sun", t, alt))
@@ -23,6 +26,8 @@ vary = show.run([st(t0 + timedelta(minutes=11 * i)) for i in range(131 * 29)], T
 for s in vary[:-1]:
     t = s["time"]; z = sum(t["last"] >= k for k in (100, 120, 140, 160)); r = RAIN.get(t["curAirIconIndex"], 0); names |= show.pictures(s); hs = [x["o"]["font_array"][0] for x in s["widgets"] if x["o"].get("type") == "type.HEART" and x["type"] == "widget.TEXT_IMG" and x["o"]["show_level"] == "show.ONLY_NORMAL"]; ic = [x["o"]["src"] for x in s["widgets"] if x["o"].get("src", "").startswith("heart/")]; an = [x["o"]["anim_path"] for x in s["widgets"] if x["type"] == "widget.IMG_ANIM"]; seen.add((z, r))
     if hs != [f"heart/{z}/0.png"] or ic != [f"heart/{z}.png"]: bad.append(("heart", t["last"], hs, ic))
+    bl = [x["o"]["src"] for x in s["widgets"] if x["o"].get("src", "").startswith("beat_q/")]; want = [] if 6 <= t["hour"] < 22 else [f"beat_q/{max(0, min(15, math.floor((t['last'] - 40) / 140 * 16 + .5) - 1))}.png"]
+    if bl != want: bad.append(("heart line", t["last"], bl, want))
     if len(an) != 1 or an[0].startswith("rain/") != (r > 0) or (r and an[0] != f"rain/{r}"): bad.append(("rain", t["curAirIconIndex"], an))
     if any(x["anim"] not in ("anim.START", "anim.RESUME") for x in s["widgets"] if x["type"] == "widget.IMG_ANIM"): bad.append("standing still after a change")
 bad += [n for n in names if not (show.IMG / n).exists()]; print("heart colours x rain seen:", len(seen), "of 15")

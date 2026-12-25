@@ -5,8 +5,8 @@
     "appName": "Seven Days",
     "appType": "watchface",
     "version": {
-      "code": 3,
-      "name": "1.1.1"
+      "code": 4,
+      "name": "1.2.0"
     },
     "icon": "preview.png",
     "vender": "personal",

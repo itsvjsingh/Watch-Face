@@ -24,7 +24,10 @@ ex = 242 - .05 * (yy - 233) - 86 * np.exp(-(np.abs(yy - 233) / 52) ** 6); edge =
 def segments(a0, a1, n, r0=222, th=6): t = (ang - a0) / (a1 - a0); s = (t * n) % 1; return np.clip(th / 2 + .5 - abs(rr - r0), 0, 1) * ((t >= 0) & (t <= 1)) * ((s > .12) & (s < .88)), t, np.floor(t * n)
 STEPS, BATT = (292, 349, 16), (171, 111, 16)
 def photo(day): o = np.zeros((W, W, 3)); q = np.array(Image.open(H / f"render/{DAYS[day].lower()}.jpg").convert("RGB"), float); o[:, :262 * M] = q; return o
-def dimmed(a): l = lum(a); q = a * .6 + l[..., None] * .4; return 255 * np.clip(q / 255 - .10, 0, 1) ** 1.4 * .47
+def dimmed(a):
+    """Only what catches the light stays: the same share of every photo, the rest is truly black (an OLED dot that is off)."""
+    p = a[:, :262 * M]; l = lum(p); near = np.array(Image.fromarray(l.astype("u1")).filter(ImageFilter.GaussianBlur(22 * M)), float); k = (l - near) / 255 * 2.2 + (l - l.min()) / (np.ptp(l) + 1) * .55   # stands out from what is round it, or bright by itself
+    lo, hi = np.percentile(k, (62, 99.3)); t = np.clip((k - lo) / (hi - lo), 0, 1) ** 1.25; c = np.clip(p * 1.55 - l[..., None] * .55, 0, None); c = c / np.maximum(c.max(2, keepdims=True), 1); o = np.zeros_like(a); o[:, :262 * M] = c * (t * 135)[..., None]; return o
 def still(day, dim):
     """The day's picture with panel, strips, icons and empty gauges; also the bare photo as it is shown (for the movement)."""
     raw = photo(day); ph = 255 * (raw / 255) ** .78 if day == 1 else raw.copy()
@@ -48,6 +51,15 @@ def still(day, dim):
         elif k == "sun": d.pieslice((256 * M, (y - 5) * M, 270 * M, (y + 9) * M), 180, 360, fill=i); L(254, y + 5, 272, y + 5, i, 1.6); [L(263 + 8.5 * math.cos(q), y + 2 - 8.5 * math.sin(q), 263 + 11 * math.cos(q), y + 2 - 11 * math.sin(q), i, 1.5) for q in (.5, 1.57, 2.64)]
         else: I(k, 263, y, 19, i)
     return np.array(im, float), raw, ph
+def night(day):
+    """The dim screen at night: the dimmed landscape, the colon, a heart and a bolt in grey, and the two empty lines at the edge."""
+    ph = dimmed(photo(day)) * .85; ed = np.exp(-((xx - ex) / .9) ** 2)[..., None] * .26; a = ph * (1 - np.clip(1 - (ex - xx) / 16, 0, 1)[..., None] * .55) * (1 - edge); a = a * (1 - ed) + hx("#8fa6b6") * ed
+    for q in (STEPS, BATT): r = segments(*q)[0][..., None]; a = a * (1 - r) + hx("#20272c") * r   # the heart line on the right, the battery line on the left
+    im = Image.fromarray(a.clip(0, 255).astype("u1")); d = ImageDraw.Draw(im); d.text((TIME[0] * M, 233 * M), ":", font=f(84), fill=SOFT, anchor="mm")
+    for k, x, y, z, c in (("heart", 405, 122, 20, GREY), ("bolt", 150, 396, 20, GREY)): im.paste(Image.new("RGB", (z * M, z * M), c), (int((x - z / 2) * M), int((y - z / 2) * M)), b.icons(k, z).resize((z * M, z * M)))
+    return np.array(im, float)
+GREY = "#8b949b"
+SOFT = "#b6bdc3"                                # the time at night
 TIME = [292]                                    # where the colon stands; build.py sets it
 # ---------- movement ----------
 def warp(p, dx, dy): x = np.clip(X - dx, 0, Z - 1.001); y = np.clip(Y - dy, 0, Z - 1.001); i, j = y.astype(int), x.astype(int); u, v = (y - i)[..., None], (x - j)[..., None]; return (p[i, j] * (1 - v) + p[i, j + 1] * v) * (1 - u) + (p[i + 1, j] * (1 - v) + p[i + 1, j + 1] * v) * u

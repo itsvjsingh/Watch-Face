@@ -38,6 +38,9 @@ let weather = {}
 let hearts = [] // the heart rate in each of its colours, only one of them shown
 let heartIcon = null
 let zone = 0
+let beatLine = null // the heart line at night: from 40 to 180 beats
+let beatStep = 0
+const stepOf = bpm => Math.max(0, Math.min(15, Math.round(((bpm - 40) / 140) * 16) - 1))
 const zoneOf = bpm => (bpm >= 160 ? 4 : bpm >= 140 ? 3 : bpm >= 120 ? 2 : bpm >= 100 ? 1 : 0)
 
 // the watch's own weather numbers: which are rain, and which heavy rain
@@ -71,8 +74,8 @@ const read = time => ({ year: time.year, month: time.month, day: time.day, hour:
 const look = t => {
   const d = daysOf(t)
   const alt = sunAlt(d)
-  const v = { day: (new Date(Date.UTC(t.year, t.month - 1, t.day)).getUTCDay() + 6) % 7, night: alt < -5, sun: alt > 0 ? 'SUN_SET' : 'SUN_RISE', phase: Math.round(moonAge(d) * @PHASES) % @PHASES, rain: raining() }
-  v.key = [v.day, v.night, v.sun, v.phase, v.rain].join()
+  const v = { day: (new Date(Date.UTC(t.year, t.month - 1, t.day)).getUTCDay() + 6) % 7, night: alt < -5, sun: alt > 0 ? 'SUN_SET' : 'SUN_RISE', phase: Math.round(moonAge(d) * @PHASES) % @PHASES, rain: raining(), quiet: t.hour >= 22 || t.hour < 6 }
+  v.key = [v.day, v.night, v.sun, v.phase, v.rain, v.quiet].join()
   return v
 }
 
@@ -118,6 +121,15 @@ const start = () => {
 }
 
 const colour = () => {
+  const b = stepOf(heart.last || 0)
+  if (beatLine && b !== beatStep) {
+    try {
+      beatLine.setProperty(hmUI.prop.MORE, { src: `beat_q/${b}.png` })
+      beatStep = b
+    } catch (e) {
+      console.log('heart line: ' + e)
+    }
+  }
   const z = zoneOf(heart.last || 0)
   if (z === zone) return
   try {
@@ -131,10 +143,13 @@ const colour = () => {
 }
 
 const draw = v => {
+  beatLine = null
   const N = hmUI.show_level.ONLY_NORMAL
   const A = hmUI.show_level.ONAL_AOD
   const img = (level, x, y, src) => add(hmUI.widget.IMG, { x, y, src, show_level: level })
+  // l: n the normal screen, d the dim one, q the dim one at night: only time, heart rate and battery
   const face = (level, l) => {
+    const digits = l === 'q' ? 'time_q' : 'time'
     // a live number; left out when the watch does not know its type
     const num = (type, x, y, font, more) => {
       if (hmUI.data_type[type] === undefined) return
@@ -143,6 +158,17 @@ const draw = v => {
     const unit = src => ({ unit_sc: src, unit_tc: src, unit_en: src })
     const deg = font => unit(`${font}_${l}/deg.png`)
     const bar = (type, x, y, dir) => add(hmUI.widget.IMG_LEVEL, { x, y, image_array: seq(`${dir}_${l}`, 16), image_length: 16, type: hmUI.data_type[type], show_level: level })
+    const time = { hour_startX: @HX, hour_startY: @TY, hour_array: seq(digits, 10), hour_zero: 1, hour_space: 0, hour_align: hmUI.align.LEFT, minute_startX: @MX, minute_startY: @TY, minute_array: seq(digits, 10), minute_zero: 1, minute_space: 0, minute_follow: 0, minute_align: hmUI.align.LEFT, show_level: level }
+    if (l === 'n') Object.assign(time, { second_startX: @SX, second_startY: @SY, second_array: seq('sec', 10), second_zero: 1, second_space: 0, second_follow: 0, second_align: hmUI.align.LEFT })
+    add(hmUI.widget.IMG_TIME, time)
+    if (l === 'q') {
+      bar('BATTERY', 8, 262, 'battery')
+      beatStep = stepOf(heart.last || 0)
+      beatLine = img(level, 312, 22, `beat_q/${beatStep}.png`)
+      num('HEART', 380, 133, 'n28', { w: 50 })
+      num('BATTERY', 161, 383, 'n23', unit(`n23_${l}/pct.png`))
+      return
+    }
     bar('STEP', 312, 22, 'steps')
     bar('BATTERY', 8, 262, 'battery')
 
@@ -158,9 +184,6 @@ const draw = v => {
     }
     add(hmUI.widget.IMG_LEVEL, { x: 179, y: 27, image_array: sky, image_length: 29, type: hmUI.data_type.WEATHER_CURRENT, show_level: level })
 
-    const time = { hour_startX: @HX, hour_startY: @TY, hour_array: seq('time', 10), hour_zero: 1, hour_space: 0, hour_align: hmUI.align.LEFT, minute_startX: @MX, minute_startY: @TY, minute_array: seq('time', 10), minute_zero: 1, minute_space: 0, minute_follow: 0, minute_align: hmUI.align.LEFT, show_level: level }
-    if (l === 'n') Object.assign(time, { second_startX: @SX, second_startY: @SY, second_array: seq('sec', 10), second_zero: 1, second_space: 0, second_follow: 0, second_align: hmUI.align.LEFT })
-    add(hmUI.widget.IMG_TIME, time)
     const week = seq(`week_${l}`, 7)
     add(hmUI.widget.IMG_WEEK, { x: 9, y: 207, week_en: week, week_tc: week, week_sc: week, show_level: level })
     const days = seq(`n21_${l}`, 10)
@@ -199,8 +222,8 @@ const draw = v => {
   if (v.rain) moving = film({ x: 0, y: 0 }, `rain/${v.rain}`, 12, @RAINS)
   img(N, 138, 384, 'bolt.png')
   face(N, 'n')
-  img(A, 0, 0, `day/d${v.day}.png`)
-  face(A, 'd')
+  img(A, 0, 0, `day/${v.quiet ? 'q' : 'd'}${v.day}.png`)
+  face(A, v.quiet ? 'q' : 'd')
 
   // a touch opens the watch's own page
   const tap = (type, x, y, w, h) => {
