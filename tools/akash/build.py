@@ -105,7 +105,7 @@ def dim(pic, th, ys, ln):
     def put(mk, h, al=1.0): lay = Image.new("RGBA", pic.size, h); lay.putalpha(mk.point(lambda v: int(v * al)) if al < 1 else mk); pic.alpha_composite(lay)
     def rid(y, h): pts = [(x / K, y[x]) for x in range(0, Z, 2)]; put(Pen().poly(pts + [(466, 300), (0, 300)]).im, "#000000"); put(Pen().line(pts, 1.3).im, h)
     if th == "christmas":
-        rid(ys[0], "#7186ab"); rid(ys[1], "#46597c"); put(ln[1], "#000000"); put(b.outline(ln[1], 1), "#4d6488"); put(ln[2], "#c3cde0"); put(ln[3], "#ffc56a")
+        rid(ys[0], "#7186ab"); rid(ys[1], "#46597c"); put(ln[2], "#c3cde0"); put(ln[3], "#ffc56a")
     elif th == "newyear":
         put(ln[0], "#000000"); put(b.outline(ln[0], 1), "#4a4568"); put(ln[2], "#000000"); put(b.outline(ln[2], 1.1), "#8f7f9e"); put(ln[3], "#c79a5e", .75)
     else:
@@ -177,11 +177,11 @@ def font_set(name, h, color):
     for i in range(10): save(word(str(i), h, color, w), f"{name}/{i}")
     save(word("--", h, color), f"{name}/none"); save(word("-", h, color), f"{name}/neg"); save(word("%", h, color), f"{name}/pct"); p = Pen().ring(h * .24 + 1, h * .17 + 1, h * .15, h * .09); save(paint_box(p.im, color, 0, 0, round(h * .5), h + 2), f"{name}/deg")
 def digit(ch, dimmed, color):
-    q = m.s6.slant(b.big(ch, 100, 214, 112, AN, 70), .14); q = b.outline(q, 2) if dimmed else q; return paint_box(q, color, 54, 212, 92, 116)       # 92 wide on a 70 step
+    q = m.s6.slant(b.big(ch, 100, 214, 112, AN, 70), .14); return paint_box(q, color, 54, 212, 92, 116)       # 92 wide on a 70 step
 def theme_marks(th):
     acc = ACC[th]
     for lv, c1, c2, ic in (("n", acc, "#ffffff", acc), ("d", mix(acc, "#000000", .1), "#e4e6ec", "#9a9da6")):
-        for i in range(10): save(digit(str(i), lv == "d", c1), f"{th}/hour_{lv}/{i}")
+        for i in range(10): save(digit(str(i), lv == "d", acc), f"{th}/hour_{lv}/{i}")
         h = 20 if lv == "n" else 24; font_set(f"{th}/date_{lv}", h, c1)
         for i, s in enumerate(MONTH): save(word(s, h, c1), f"{th}/month_{lv}/{i}")
     for k, s in (("shoe", 24), ("heart", 24), ("bolt", 24), ("flame", 19), ("spo2", 19), ("uv", 19)): q = Image.new("RGBA", (s * K, s * K), acc); q.putalpha(b.icons(k, s)); save(q.resize((s, s), Image.LANCZOS), f"{th}/icons/{k}")
@@ -195,8 +195,8 @@ def theme_marks(th):
 def common(_):
     moons()
     for lv, c2 in (("n", "#ffffff"), ("d", "#e4e6ec")):
-        for i in range(10): save(digit(str(i), lv == "d", c2), f"min_{lv}/{i}")
-        q = m.s6.slant(Pen().box(221, 243, 237, 260).box(221, 285, 237, 302).im, .14); save(paint_box(q if lv == "n" else b.outline(q, 2), c2, 210, 240, 36, 66), f"colon_{lv}"); h = 20 if lv == "n" else 24
+        for i in range(10): save(digit(str(i), lv == "d", "#ffffff"), f"min_{lv}/{i}")
+        q = m.s6.slant(Pen().box(221, 243, 237, 260).box(221, 285, 237, 302).im, .14); save(paint_box(q, c2, 210, 240, 36, 66), f"colon_{lv}"); h = 20 if lv == "n" else 24
         for i, s in enumerate(WEEK): save(word(s, h, c2), f"week_{lv}/{i}")
         for i in range(29): save(mf.weather(i, 34 if lv == "n" else 38, *("#c4c8d2",) * 3, 1.6), f"weather_{lv}/{i}")
         for s in ((21, 20, 18) if lv == "n" else (23, 24)): font_set(f"num{s}_{lv}", s, c2)
@@ -207,7 +207,7 @@ def common(_):
     save(clear(np.array(q.resize((S, S), Image.LANCZOS), float), 64), "ring"); yy, xx = np.mgrid[0:28, 0:28] + .5; e = np.hypot(xx - 14, yy - 14); save(clear(rgba("#ffffff", np.maximum(np.clip(5 - e, 0, 1), .5 * np.exp(-(e / 7) ** 2)) * 255), 64), "now_n"); save(clear(rgba("#ffffff", np.clip(3.4 - e, 0, 1) * 255), 32), "now_d")
 def run(j): f, x = j; f(x)
 def write_app():
-    src = mf.ROOT / "faces" / "2-red-slash"; shutil.copy(src / "app.js", OUT); shutil.copytree(src / "shared", OUT / "shared", dirs_exist_ok=True); d = json.loads((src / "app.json").read_text()); d["app"].update(appId=1048105, appName="Akash", description="A living sky: sun, moon, seasons and festivals"); d["i18n"]["en-US"]["appName"] = "Akash"; (OUT / "app.json").write_text(json.dumps(d, indent=2) + "\n")
+    src = mf.ROOT / "faces" / "2-red-slash"; shutil.copy(src / "app.js", OUT); shutil.copytree(src / "shared", OUT / "shared", dirs_exist_ok=True); d = json.loads((src / "app.json").read_text()); d["app"].update(appId=1048105, appName="Akash", description="A living sky: sun, moon, seasons and festivals"); d["app"]["version"] = {"code": 2, "name": "1.0.1"}; d["i18n"]["en-US"]["appName"] = "Akash"; (OUT / "app.json").write_text(json.dumps(d, indent=2) + "\n")
     (OUT / "watchface").mkdir(exist_ok=True); js = (mf.ROOT / "tools/akash/index.template.js").read_text(); at = {t: [[round(233 - Image.open(IMG / t / f"note_{l}/{i}.png").width / 2) for i in range(len(list((IMG / t / f"note_{l}").glob("*.png"))))] for l in "nd"] for t in THEMES if (IMG / t / "note_n").exists()}
     old = [l for l in js.splitlines() if l.startswith("const NOTE = {}")][0]; (OUT / "watchface/index.js").write_text(js.replace(old, "const NOTE = " + json.dumps(at)))
 if __name__ == "__main__":
