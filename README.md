@@ -16,7 +16,7 @@
 | `faces/4-field-log` | Field Log | time, date, battery, distance, heart rate, steps, kcal, weather, sunrise, sunset, sun curve |
 | `faces/5-akash` | Akash | time, date, weather with high and low, steps, heart rate, battery, kcal, SpO2, UV, sun, moon and its phase |
 | `faces/6-deep-sea` | Deep Sea | a container ship by dawn, day, sunset and night; time, date, week, steps, kcal, heart rate and zone, SpO2, weather with high and low, UV, battery, sunrise, sunset |
-| `faces/7-seven-days` | Seven Days | a moving landscape for each day of the week, moonlit after dark; time with seconds, date, weather with high and low and the real phase of the Moon, UV, SpO2, heart rate, steps, distance, kcal, next sunrise or sunset, battery |
+| `faces/7-seven-days` | Seven Days | a moving landscape for each day of the week, moonlit after dark, with rain falling on it when it rains; time with seconds, date, weather with high and low and the real phase of the Moon, UV, SpO2, heart rate in the colour of its zone, steps, distance, kcal, next sunrise or sunset, battery |
 
 Every face has a dim always-on screen. The sun marks sunrise and the moon marks sunset. The weather icon turns into a
 moon on a clear night. If the watch does not give a face altitude, calories take that place.

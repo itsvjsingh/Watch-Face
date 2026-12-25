@@ -13,7 +13,7 @@ cache = {}
 def pic(n):
     if n not in cache: cache[n] = Image.open(IMG / n).convert("RGBA")
     return cache[n]
-def run(times, walk=False): return json.loads(subprocess.run(["node", str(ROOT / "tools/akash/watch.mjs"), json.dumps(times)] + (["walk"] if walk else []), cwd=ROOT, capture_output=True, text=True, check=True).stdout)
+def run(times, walk=False, **env): return json.loads(subprocess.run(["node", str(ROOT / "tools/akash/watch.mjs"), json.dumps(times)] + (["walk"] if walk else []), cwd=ROOT, env=dict(os.environ, **{k: str(v) for k, v in env.items()}), capture_output=True, text=True, check=True).stdout)
 def draw(s, level="ONLY_NORMAL", frame=5, val=VAL):
     im = Image.new("RGBA", (466, 466), "black"); t = s["time"]; night = not 7 <= t["hour"] < 18; end = []
     def put(n, x, y): p = pic(n); im.alpha_composite(p.crop((max(0, -x), max(0, -y), p.width, p.height)), (max(0, x), max(0, y))) if x > -p.width and y > -p.height else None; return p.width

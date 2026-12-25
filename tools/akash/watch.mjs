@@ -8,7 +8,7 @@ const read = s => { const [d, h] = s.split('T'); const [year, month, day] = d.sp
 const code = fs.readFileSync(`faces/${process.env.FACE || '5-akash'}/watchface/index.js`, 'utf8')
 function watch(s) {
   const said = []; let made = []; let on = {}; let resume = null; const timers = new Map(); let id = 0
-  const clock = { ...read(s), event: names('event'), last: 72, addEventListener(e, f) { on[e] = f } }
+  const clock = { ...read(s), event: names('event'), last: Number(process.env.HEART || 72), curAirIconIndex: process.env.WEATHER ? Number(process.env.WEATHER) : undefined, addEventListener(e, f) { on[e] = f } }
   const hmUI = { widget: names('widget'), align: names('align'), show_level: names('show'), prop: names('prop'), data_type: names('type'), anim_status: names('anim'),
     createWidget(type, o) {
       if (type === 'widget.WIDGET_DELEGATE') { resume = o.resume_call; return {} }
@@ -20,7 +20,7 @@ function watch(s) {
   let face; vm.runInNewContext(code, { hmUI, timer, hmSensor: { id: names('id'), createSensor: () => clock }, console: { log: m => said.push(m) }, WatchFace: f => { face = f } })
   face.onInit(); face.build()
   const shot = () => ({ time: { ...clock }, said: [...said], widgets: made.filter(w => w.on).map(w => ({ type: w.type, o: { ...w.o }, anim: w.anim })), all: made.length })
-  return { sleep() { made.forEach(w => { if (w.anim) w.anim = 'anim.STOP' }) }, shot, go(s) { Object.assign(clock, read(s)); on['event.MINUTEEND'](); resume() }, rest() { [...timers.values()].forEach(f => f()) }, end() { face.onDestroy() } }
+  return { sleep() { made.forEach(w => { if (w.anim) w.anim = 'anim.STOP' }) }, shot, go(s) { Object.assign(clock, read(s)); if (process.env.VARY) { clock.last = 60 + (clock.hour * 37 + clock.minute * 3) % 130; clock.curAirIconIndex = (clock.day + clock.hour) % 29; on['event.LAST']?.() } on['event.MINUTEEND'](); resume() }, rest() { [...timers.values()].forEach(f => f()) }, end() { face.onDestroy() } }
 }
 const out = []
 if (walk) { const w = watch(times[0]); for (const t of times) { w.go(t); out.push(w.shot()); if (out.length % 3) w.rest(); if (out.length % 7 === 0) w.sleep() } w.rest(); out.push(w.shot()); w.end() } else for (const t of times) { const w = watch(t); out.push(w.shot()); w.end() }

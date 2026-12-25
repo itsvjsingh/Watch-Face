@@ -33,6 +33,26 @@ let made = []
 let moving = null
 let stopper = null
 let paused = false
+let heart = {}
+let weather = {}
+let hearts = [] // the heart rate in each of its colours, only one of them shown
+let heartIcon = null
+let zone = 0
+const zoneOf = bpm => (bpm >= 160 ? 4 : bpm >= 140 ? 3 : bpm >= 120 ? 2 : bpm >= 100 ? 1 : 0)
+
+// the watch's own weather numbers: which are rain, and which heavy rain
+const LIGHT = [1, 5, 7, 12, 19, 27]
+const HEAVY = [10, 15, 18, 20, 21, 24]
+const rainOf = i => (HEAVY.includes(i) ? 2 : LIGHT.includes(i) ? 1 : 0)
+const raining = () => {
+  try {
+    let i = weather.curAirIconIndex
+    if (typeof i !== 'number') i = weather.getForecastWeather().forecastData.data[0].index
+    return rainOf(i)
+  } catch (e) {
+    return 0
+  }
+}
 
 // one item the watch does not know must not leave the whole face black
 const add = (type, options) => {
@@ -51,8 +71,8 @@ const read = time => ({ year: time.year, month: time.month, day: time.day, hour:
 const look = t => {
   const d = daysOf(t)
   const alt = sunAlt(d)
-  const v = { day: (new Date(Date.UTC(t.year, t.month - 1, t.day)).getUTCDay() + 6) % 7, night: alt < -5, sun: alt > 0 ? 'SUN_SET' : 'SUN_RISE', phase: Math.round(moonAge(d) * @PHASES) % @PHASES }
-  v.key = [v.day, v.night, v.sun, v.phase].join()
+  const v = { day: (new Date(Date.UTC(t.year, t.month - 1, t.day)).getUTCDay() + 6) % 7, night: alt < -5, sun: alt > 0 ? 'SUN_SET' : 'SUN_RISE', phase: Math.round(moonAge(d) * @PHASES) % @PHASES, rain: raining() }
+  v.key = [v.day, v.night, v.sun, v.phase, v.rain].join()
   return v
 }
 
@@ -97,6 +117,19 @@ const start = () => {
   }
 }
 
+const colour = () => {
+  const z = zoneOf(heart.last || 0)
+  if (z === zone) return
+  try {
+    hearts[z].setProperty(hmUI.prop.VISIBLE, true)
+    hearts[zone].setProperty(hmUI.prop.VISIBLE, false)
+    heartIcon.setProperty(hmUI.prop.MORE, { src: `heart/${z}.png` })
+    zone = z
+  } catch (e) {
+    console.log('heart colour: ' + e)
+  }
+}
+
 const draw = v => {
   const N = hmUI.show_level.ONLY_NORMAL
   const A = hmUI.show_level.ONAL_AOD
@@ -105,7 +138,7 @@ const draw = v => {
     // a live number; left out when the watch does not know its type
     const num = (type, x, y, font, more) => {
       if (hmUI.data_type[type] === undefined) return
-      add(hmUI.widget.TEXT_IMG, { x, y, type: hmUI.data_type[type], font_array: seq(`${font}_${l}`, 10), h_space: 0, align_h: more && more.w ? hmUI.align.CENTER_H : hmUI.align.LEFT, padding: false, invalid_image: `${font}_${l}/none.png`, negative_image: `${font}_${l}/neg.png`, show_level: level, ...more })
+      return add(hmUI.widget.TEXT_IMG, { x, y, type: hmUI.data_type[type], font_array: seq(`${font}_${l}`, 10), h_space: 0, align_h: more && more.w ? hmUI.align.CENTER_H : hmUI.align.LEFT, padding: false, invalid_image: `${font}_${l}/none.png`, negative_image: `${font}_${l}/neg.png`, show_level: level, ...more })
     }
     const unit = src => ({ unit_sc: src, unit_tc: src, unit_en: src })
     const deg = font => unit(`${font}_${l}/deg.png`)
@@ -126,7 +159,7 @@ const draw = v => {
     add(hmUI.widget.IMG_LEVEL, { x: 179, y: 27, image_array: sky, image_length: 29, type: hmUI.data_type.WEATHER_CURRENT, show_level: level })
 
     const time = { hour_startX: @HX, hour_startY: @TY, hour_array: seq('time', 10), hour_zero: 1, hour_space: 0, hour_align: hmUI.align.LEFT, minute_startX: @MX, minute_startY: @TY, minute_array: seq('time', 10), minute_zero: 1, minute_space: 0, minute_follow: 0, minute_align: hmUI.align.LEFT, show_level: level }
-    if (l === 'n') Object.assign(time, { second_startX: @SX, second_startY: 206, second_array: seq('sec', 10), second_zero: 1, second_space: 0, second_follow: 0, second_align: hmUI.align.LEFT })
+    if (l === 'n') Object.assign(time, { second_startX: @SX, second_startY: @SY, second_array: seq('sec', 10), second_zero: 1, second_space: 0, second_follow: 0, second_align: hmUI.align.LEFT })
     add(hmUI.widget.IMG_TIME, time)
     const week = seq(`week_${l}`, 7)
     add(hmUI.widget.IMG_WEEK, { x: 9, y: 207, week_en: week, week_tc: week, week_sc: week, show_level: level })
@@ -140,7 +173,16 @@ const draw = v => {
     num('WEATHER_LOW', 335, 115, 'n20', deg('n20'))
     num('UVI', 281, 140, 'n20')
     num('SPO2', 336, 141, 'n19', unit(`n19_${l}/pct.png`))
-    num('HEART', 380, 133, 'n28', { w: 50 })
+    if (l === 'd') num('HEART', 380, 133, 'n28', { w: 50 })
+    else {
+      zone = zoneOf(heart.last || 0)
+      heartIcon = img(level, 393, 110, `heart/${zone}.png`)
+      hearts = [0, 1, 2, 3, 4].map(i => {
+        const w = num('HEART', 380, 133, 'n28', { w: 50, font_array: seq(`heart/${i}`, 10), invalid_image: `heart/${i}/none.png`, negative_image: `heart/${i}/neg.png` })
+        if (w && i !== zone) w.setProperty(hmUI.prop.VISIBLE, false)
+        return w
+      })
+    }
     num('BATTERY', 161, 383, 'n23', unit(`n23_${l}/pct.png`))
     num('STEP', 284, 287, 'n24', unit(`unit_${l}/STEPS.png`))
     num('DISTANCE', 284, 318, 'n24', { dot_image: `n24_${l}/dot.png`, ...unit(`unit_${l}/KM.png`) })
@@ -149,11 +191,13 @@ const draw = v => {
   }
 
   img(N, 0, 0, `day/n${v.day}.png`)
-  moving = add(hmUI.widget.IMG_ANIM, { ...BOXES[v.day], anim_path: `move/${v.day}`, anim_prefix: 'f', anim_ext: 'png', anim_fps: @FPS, anim_size: @FRAMES, repeat_count: 0, anim_repeat: true, anim_status: hmUI.anim_status ? hmUI.anim_status.START : 1, show_level: N })
-  if (v.night) {
-    img(N, 0, 0, 'night.png') // moonlight over the landscape
-    img(N, 138, 384, 'bolt.png')
-  }
+  // in the rain only the rain moves: one movement at a time keeps the watch smooth
+  const film = (at, path, fps, n) => add(hmUI.widget.IMG_ANIM, { ...at, anim_path: path, anim_prefix: 'f', anim_ext: 'png', anim_fps: fps, anim_size: n, repeat_count: 0, anim_repeat: true, anim_status: hmUI.anim_status ? hmUI.anim_status.START : 1, show_level: N })
+  if (!v.rain) moving = film(BOXES[v.day], `move/${v.day}`, @FPS, @FRAMES)
+  if (v.night) img(N, 0, 0, 'night.png') // moonlight over the landscape
+  add(hmUI.widget.IMG_LEVEL, { x: 0, y: 0, image_array: Array.from({ length: 29 }, (_, i) => `glass/${rainOf(i)}.png`), image_length: 29, type: hmUI.data_type.WEATHER_CURRENT, show_level: N }) // drops on the glass
+  if (v.rain) moving = film({ x: 0, y: 0 }, `rain/${v.rain}`, 12, @RAINS)
+  img(N, 138, 384, 'bolt.png')
   face(N, 'n')
   img(A, 0, 0, `day/d${v.day}.png`)
   face(A, 'd')
@@ -178,12 +222,24 @@ WatchFace({
     } catch (e) {
       console.log('no clock: ' + e)
     }
+    try {
+      heart = hmSensor.createSensor(hmSensor.id.HEART)
+      heart.addEventListener(heart.event.LAST, colour)
+    } catch (e) {
+      console.log('no heart: ' + e)
+    }
+    try {
+      weather = hmSensor.createSensor(hmSensor.id.WEATHER)
+    } catch (e) {
+      console.log('no weather: ' + e)
+    }
     let last = look(read(time))
     draw(last)
     start()
 
     const update = () => {
       try {
+        colour()
         const v = look(read(time))
         if (v.key === last.key) return
         last = v

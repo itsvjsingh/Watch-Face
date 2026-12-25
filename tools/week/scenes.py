@@ -8,6 +8,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 H = Path(__file__).resolve().parent; F = H.parent / "fonts"; M = 3; W = 466 * M; Z = 466; N = 20; FPS = 10; TAU = 2 * math.pi
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 OR, RED, CY, GR, VI = "#ff9f43", "#ff5d6c", "#5fc8f5", "#6fe3a1", "#a99bff"
+ZONES = ("#5fd0f5", "#6fe3a1", "#ffd84d", "#ff9f43", "#ff5d6c")   # the heart: at rest, from 100, 120, 140 and 160 beats
 STRIPS = ((300, OR, "shoe"), (331, GR, "pin"), (362, RED, "flame"), (393, VI, "sun"))
 f = lambda z, n="saira-condensed-latin-700": ImageFont.truetype(str(next(F.glob(n + "-normal.woff*"))), round(z * M))
 hx = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float)
@@ -39,9 +40,8 @@ def still(day, dim):
     I = lambda k, x, y, z, c: im.paste(Image.new("RGB", (z * M, z * M), c), (int((x - z / 2) * M), int((y - z / 2) * M)), b.icons(k, z).resize((z * M, z * M)))
     L = lambda x0, y0, x1, y1, c, w: d.line((x0 * M, y0 * M, x1 * M, y1 * M), fill=c, width=round(w * M))
     T(TIME[0], 233, ":", 84, "#ffffff"); L(262, 106, 396, 106, "#20282e" if dim else "#3a4954", 1)
-    if not dim: T(418, 245, "SEC", 14, gr)
     for x, c, e in ((268, RED, 1), (324, CY, -1)): d.polygon([((x - 5) * M, (126 + 4.2 * e) * M), ((x + 5) * M, (126 + 4.2 * e) * M), (x * M, (126 - 4.2 * e) * M)], fill=c)
-    T(262, 151, "UV", 15, gr, "lm"); I("spo2", 326, 151, 17, CY); I("heart", 405, 122, 20, RED); I("bolt", 150, 396, 20, GR)
+    T(262, 151, "UV", 15, gr, "lm"); I("spo2", 326, 151, 17, CY); I("heart", 405, 122, 20, RED if dim else ZONES[0]); I("bolt", 150, 396, 20, GR)
     for y, c, k in STRIPS:
         d.ellipse((250 * M, (y - 13) * M, 276 * M, (y + 13) * M), fill=None if dim else c, outline=c, width=M); i = c if dim else "#0c1115"
         if k == "pin": d.ellipse((257.5 * M, (y - 8) * M, 268.5 * M, (y + 3) * M), fill=i); d.polygon([(258.5 * M, y * M), (267.5 * M, y * M), (263 * M, (y + 8.5) * M)], fill=i); d.ellipse((261 * M, (y - 4.5) * M, 265 * M, (y - .5) * M), fill="#000000" if dim else c)
@@ -70,6 +70,28 @@ def move(day, p, t):
     if day == 5: p = warp(p, 0 * X, (13 * (.5 - .5 * math.cos(TAU * t)) - 6) * sm((Y - 150) / 70) * sm((445 - Y) / 60)); p = flow(p, 3, 12, t, sm((Y - 60) / 60) * sm((290 - Y) / 70) * .8); return water(p, t, sm((300 - Y) / 60) * .6, -200, 2.4, 7)
     p = flow(p, 24, -3, t, bl(((Y < 165) & ~((np.abs(X - 188) < 36) & (Y > 70))).astype(float), 5)); p = water(p, t, bl(((Y > 188) & (Y < 262) & (p[..., 2] > p[..., 0] - 14) & (X < 172)).astype(float), 2), 180, 3., 14)
     q = np.hypot(X - 187, Y - 127); ray = np.exp(-((Y - 127) / (3 + .10 * np.abs(X - 187))) ** 2) * np.exp(-np.abs(X - 187) / 90) * .55; return mist(p, np.clip(np.exp(-(q / 9) ** 2) + np.exp(-q / 26) * .42 + ray, 0, 1) * (.12 + .88 * max(0, math.cos(TAU * t)) ** 3), (255, 240, 190))
+RAIN_N = 16
+def rain(heavy):
+    """Falling rain over the photo, as clear pictures that repeat without a jump."""
+    fr = []; clip = 1 - np.array(Image.fromarray((edge[..., 0] * 255).astype("u1")).resize((Z, Z), Image.LANCZOS), float)[:, :262] / 255
+    for i in range(RAIN_N):
+        r = np.random.default_rng(3); t = i / RAIN_N; im = Image.new("L", (Z * 2, Z * 2)); d = ImageDraw.Draw(im)
+        for _ in range(230 if heavy else 120):
+            q = r.random(); l = (62 if heavy else 44) * (.5 + q); y = ((r.random() + t * (2 + (q > .6))) % 1) * (Z + 2 * l) - l; x = r.random() * 360 - 10 - .13 * y; w = int(255 * (.72 if heavy else .62) * (.35 + .65 * q))
+            for k in range(5): d.line(((x - .13 * l * k / 5) * 2, (y + l * k / 5) * 2, (x - .13 * l * (k + 1) / 5) * 2, (y + l * (k + 1) / 5) * 2), fill=int(w * (.3 + .7 * k / 4)), width=2 + (q > .75))
+        a = np.array(im.resize((Z, Z), Image.LANCZOS), float)[:, :262] * clip; fr.append(Image.fromarray(np.dstack([np.full(a.shape + (3,), [222, 236, 248.]), a]).astype("u1"), "RGBA"))
+    return fr
+def glass(heavy):
+    """Rain on the glass in front of the photo: a grey veil and round drops, dark above and bright below as real ones are."""
+    r = np.random.default_rng(12); w, h = 262 * M, W; col = np.zeros((h, w, 3)) + [38, 50, 64.]; al = np.full((h, w), .26 if heavy else .18); y, x = np.mgrid[0:h, 0:w] / M; spots = []
+    for _ in range(3000):
+        q = 1.1 + 5.2 * r.random() ** 4; px, py = r.random() * 262, r.random() * Z
+        if len(spots) < (170 if heavy else 120) and all(math.hypot(px - a, py - b_) > (q + c) * 1.5 for a, b_, c in spots) and not (abs(px - 84) < 72 and abs(py - 238) < 34): spots.append((px, py, q))
+    for px, py, q in spots:
+        i0, i1, j0, j1 = max(0, int((py - 2 * q) * M)), int((py + 2 * q) * M), max(0, int((px - 2 * q) * M)), int((px + 2 * q) * M); u, v = (x[i0:i1, j0:j1] - px) / q, (y[i0:i1, j0:j1] - py) / (q * 1.15); d = np.hypot(u, v); m = np.clip((1 - d) * q * 1.3 + .5, 0, 1)
+        lo = sm(v * .75 + .35); c = np.array([18, 26, 36.]) * (1 - lo[..., None]) + np.array([226, 238, 248.]) * lo[..., None]; o = .62 * (1 - lo) * (.35 + .65 * d ** 2) + .58 * lo * (.25 + .75 * d ** 3); s = np.exp(-((u + .30) ** 2 + (v + .42) ** 2) / .035); c = c * (1 - s[..., None]) + 255 * s[..., None]; o = np.maximum(o, s * .95)
+        col[i0:i1, j0:j1] = col[i0:i1, j0:j1] * (1 - m[..., None]) + c * m[..., None]; al[i0:i1, j0:j1] = al[i0:i1, j0:j1] * (1 - m) + np.clip(o, 0, 1) * m
+    return Image.fromarray(np.dstack([col, al * (1 - edge[:, :w, 0]) * 255]).clip(0, 255).astype("u1"), "RGBA").resize((262, Z), Image.LANCZOS)
 def loop(day):
     """The N pictures of a day: where the photo moves, clear everywhere else. Returns the box they cover and the pictures (RGBA)."""
     a, raw, ph = still(day, False); a, raw, ph = small(a), small(raw), small(ph); g = np.clip((ph + 2) / (raw + 2), 0, 1.6); d = np.abs(a - ph).max(2); op = np.clip((bl((d < 9).astype(float), 1.6) - .5) * 2, 0, 1) * sm((262 - X) / 6) * (np.hypot(X - 232.5, Y - 232.5) < 232)
