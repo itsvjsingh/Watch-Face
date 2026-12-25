@@ -15,3 +15,13 @@ def picture(i, cell, cap, pad, top, low, speed=False, edge=0, m=6):
         for k, y in enumerate(np.linspace(.54, .94, 6)): a *= 1 - np.clip(((.9 + .52 * k) / cap - np.abs(v - y)) * cap * Q + .5, 0, 1)[:, None]
     if edge: r = np.array(g.filter(ImageFilter.MaxFilter(2 * int(edge * Q) + 1)).filter(ImageFilter.GaussianBlur(1.5)), float) / 255 * np.clip((v - .62) / .1, 0, 1)[:, None]; o = np.maximum(a, r); col = col * (a / np.maximum(o, 1e-6))[..., None]; a = o
     return Image.fromarray(np.dstack([col.clip(0, 255), a * 255]).astype("u1"), "RGBA").resize((cell + pad, cap + 2 * m), Image.LANCZOS)
+def outline(i, cell, cap, pad, color, line, lines=False, m=6):
+    """The dim digit: an outline, black inside so that nothing shows through it. lines: the outline runs into solid speed lines below."""
+    from scipy.ndimage import distance_transform_edt as far
+    f = digit(i, cell, cap, pad, m); a = np.array(f, float) / 255; v = (np.arange(a.shape[0]) / Q - m) / cap; o = a * np.clip((line - far(a > .5) / Q) * Q + .5, 0, 1)
+    if lines:
+        c = np.ones(a.shape[0])
+        for k, y in enumerate(np.linspace(.54, .94, 6)): c *= 1 - np.clip(((.9 + .52 * k) / cap - np.abs(v - y)) * cap * Q + .5, 0, 1)
+        low = np.clip((v - .545) * cap * Q, 0, 1); body = o = np.maximum(o * (1 - low[:, None]), a * (c * low)[:, None])
+    else: body = np.maximum(a, np.clip((3 - far(a <= .5) / Q) * Q + .5, 0, 1) * np.clip((v - .62) / .1, 0, 1)[:, None])
+    return Image.fromarray(np.dstack([np.array(hx(color)) * (o / np.maximum(body, 1e-6))[..., None], body * 255]).clip(0, 255).astype("u1"), "RGBA").resize((cell + pad, cap + 2 * m), Image.LANCZOS)

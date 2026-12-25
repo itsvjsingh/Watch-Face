@@ -16,12 +16,12 @@ def check(s, t, rec):
     global names, worst; names |= show.pictures(s); bad.extend(s["said"][:1]); slot = (t.hour * 60 + t.minute) // 15; up = a.sun_alt(t.replace(tzinfo=a.IST)); f = {}
     for l, lv in (("n", "ONLY_NORMAL"), ("d", "ONAL_AOD")):
         ws = [w["o"] for w in s["widgets"] if w["o"]["show_level"] == "show." + lv]; src = [o["src"] for o in ws if "src" in o]; r = [int(x.split("/")[1].split("_")[0]) for x in src if x.startswith("ring_")]
-        if r != list(range(slot)) and rec: bad.append(("ring", t, r[-3:]))
+        if r != (list(range(slot)) if l == "n" else []) and rec: bad.append(("ring", t, r[-3:]))
         if not rec and r: bad.append(("ring without a record", t))
         if abs(up) > 1 and ([x for x in src if x.startswith("now_")][0].endswith("sun.png")) != (up > 0): bad.append(("sun or moon", t))
         ty = {o.get("type", "").split(".")[-1] for o in ws}
         if abs(up) > 1 and ("SUN_SET" in ty) != (up > 0): bad.append(("next", t))
-        if not {"HEART", "STEP", "BATTERY", "WEATHER_CURRENT", "SPO2"} <= ty or not any("hour_array" in o for o in ws): bad.append(("missing on the screen", l, t))
+        if not {"HEART", "BATTERY", "WEATHER_CURRENT"} | ({"STEP", "SPO2"} if l == "n" else set()) <= ty or not any("hour_array" in o for o in ws): bad.append(("missing on the screen", l, t))
         f[l] = [x for x in src if x.startswith("earth_")][0]
     k = int(f["n"].split("/")[1][:-4]); sea = k // 48; h = (k % 48) / 2 + .25; m = [355, 81, 172][sea]; alt = math.degrees(math.asin(home @ earth.sun(m, h))); real = math.degrees(math.asin(home @ earth.sun(t.timetuple().tm_yday, t.hour + t.minute / 60)))
     if not (alt < -20 and real < -20): worst = max(worst, abs(alt - real))

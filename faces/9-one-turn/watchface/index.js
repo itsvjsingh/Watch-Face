@@ -156,8 +156,8 @@ const draw = v => {
     if (l === 'd') img(level, SAT[v.slot % 8][0], SAT[v.slot % 8][1], `sat/${v.slot % 8}.png`)
     img(level, 0, 0, `words_${l}.png`)
 
-    // the finished quarters of an hour, around the edge: midnight below, noon on top
-    for (let i = 0; i < v.slot; i++) {
+    // the finished quarters of an hour, around the edge: midnight below, noon on top (not in dim)
+    for (let i = 0; l === 'n' && i < v.slot; i++) {
       const p = pulse(all, i)
       if (p) img(level, RINGX[i], RINGY[i], `ring_${l}/${i}_${height(p)}.png`)
     }
@@ -183,8 +183,10 @@ const draw = v => {
     const mid = (type, i, more) => num(type, EX[i] - 45, EY[i] - 9, 'n21', { w: 90, align_h: hmUI.align.CENTER_H, ...more })
     mid('WEATHER_CURRENT', 0, unit(`n21_${l}/deg.png`))
     mid('HEART', 1)
-    mid('SPO2', 2, unit(`n21_${l}/pct.png`))
-    mid('STEP', 3)
+    if (l === 'n') {
+      mid('SPO2', 2, unit(`n21_${l}/pct.png`))
+      mid('STEP', 3)
+    }
     const clock = { dot_image: `n17_${l}/colon.png`, padding: true }
     img(level, 154, 395, `edge_${l}/${v.up ? 'set' : 'rise'}.png`)
     num(v.up ? 'SUN_SET' : 'SUN_RISE', 180, 396, 'n17', clock)
