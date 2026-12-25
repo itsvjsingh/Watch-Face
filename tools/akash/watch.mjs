@@ -8,7 +8,7 @@ const read = s => { const [d, h] = s.split('T'); const [year, month, day] = d.sp
 const code = fs.readFileSync(`faces/${process.env.FACE || '5-akash'}/watchface/index.js`, 'utf8')
 function watch(s) {
   const said = []; let made = []; let on = {}; let resume = null; const timers = new Map(); let id = 0
-  const clock = { ...read(s), event: names('event'), last: Number(process.env.HEART || 72), curAirIconIndex: process.env.WEATHER ? Number(process.env.WEATHER) : undefined, addEventListener(e, f) { on[e] = f } }
+  const clock = { ...read(s), event: names('event'), last: Number(process.env.HEART || 72), current: Number(process.env.STEPS || 8034), curAirIconIndex: process.env.WEATHER ? Number(process.env.WEATHER) : undefined, addEventListener(e, f) { on[e] = f } }
   if (process.env.TODAY) Object.defineProperty(clock, 'today', { get: () => Array.from({ length: clock.hour * 60 + clock.minute }, (_, m) => { const h = m / 60; const b = (c, w, a) => a * Math.exp(-(((h - c) / w) ** 2)); return m % 97 === 0 ? 0 : Math.round(52 + (h > 6.2 && h < 23 ? 17 : 0) + b(7.1, 0.35, 78) + b(9.2, 0.5, 18) + b(13.4, 0.5, 22) + b(18.7, 0.42, 58) + 5 * Math.sin(m / 13) + 4 * Math.sin(m / 31)) }) })
   const hmUI = { widget: names('widget'), align: names('align'), show_level: names('show'), prop: names('prop'), data_type: names('type'), anim_status: names('anim'),
     createWidget(type, o) {
@@ -18,10 +18,10 @@ function watch(s) {
     },
     deleteWidget(w) { if (!made.includes(w)) throw new Error('taken away twice'); made = made.filter(x => x !== w) } }
   const timer = { createTimer(d, r, f) { timers.set(++id, f); return id }, stopTimer(i) { timers.delete(i) } }
-  let face; vm.runInNewContext(code, { hmUI, timer, hmSensor: { id: names('id'), createSensor: () => clock }, console: { log: m => said.push(m) }, WatchFace: f => { face = f } })
+  let face; vm.runInNewContext(code, { hmUI, timer, hmSensor: { id: names('id'), event: names('event'), createSensor: () => clock }, console: { log: m => said.push(m) }, WatchFace: f => { face = f } })
   face.onInit(); face.build()
   const shot = () => ({ time: { ...clock, today: undefined }, said: [...said], widgets: made.filter(w => w.on).map(w => ({ type: w.type, o: { ...w.o }, anim: w.anim })), all: made.length })
-  return { sleep() { made.forEach(w => { if (w.anim) w.anim = 'anim.STOP' }) }, shot, go(s) { Object.assign(clock, read(s)); if (process.env.VARY) { clock.last = 60 + (clock.hour * 37 + clock.minute * 3) % 130; clock.curAirIconIndex = (clock.day + clock.hour) % 29; on['event.LAST']?.() } on['event.MINUTEEND'](); resume() }, rest() { [...timers.values()].forEach(f => f()) }, end() { face.onDestroy() } }
+  return { sleep() { made.forEach(w => { if (w.anim) w.anim = 'anim.STOP' }) }, shot, go(s) { Object.assign(clock, read(s)); if (process.env.WALK) { clock.current = Math.round(Math.max(0, clock.hour * 60 + clock.minute - 360) * 11.5); on['event.CHANGE']?.() } if (process.env.VARY) { clock.last = 60 + (clock.hour * 37 + clock.minute * 3) % 130; clock.curAirIconIndex = (clock.day + clock.hour) % 29; on['event.LAST']?.() } on['event.MINUTEEND'](); resume() }, rest() { [...timers.values()].forEach(f => f()) }, end() { face.onDestroy() } }
 }
 const out = []
 if (walk) { const w = watch(times[0]); for (const t of times) { w.go(t); out.push(w.shot()); if (out.length % 3) w.rest(); if (out.length % 7 === 0) w.sleep() } w.rest(); out.push(w.shot()); w.end() } else for (const t of times) { const w = watch(t); out.push(w.shot()); w.end() }
