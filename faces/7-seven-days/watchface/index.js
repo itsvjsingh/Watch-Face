@@ -159,7 +159,7 @@ const draw = v => {
     add(hmUI.widget.IMG_LEVEL, { x: 179, y: 27, image_array: sky, image_length: 29, type: hmUI.data_type.WEATHER_CURRENT, show_level: level })
 
     const time = { hour_startX: 201, hour_startY: 194, hour_array: seq('time', 10), hour_zero: 1, hour_space: 0, hour_align: hmUI.align.LEFT, minute_startX: 302, minute_startY: 194, minute_array: seq('time', 10), minute_zero: 1, minute_space: 0, minute_follow: 0, minute_align: hmUI.align.LEFT, show_level: level }
-    if (l === 'n') Object.assign(time, { second_startX: 402, second_startY: 212, second_array: seq('sec', 10), second_zero: 1, second_space: 0, second_follow: 0, second_align: hmUI.align.LEFT })
+    if (l === 'n') Object.assign(time, { second_startX: 400, second_startY: 205, second_array: seq('sec', 10), second_zero: 1, second_space: 0, second_follow: 0, second_align: hmUI.align.LEFT })
     add(hmUI.widget.IMG_TIME, time)
     const week = seq(`week_${l}`, 7)
     add(hmUI.widget.IMG_WEEK, { x: 9, y: 207, week_en: week, week_tc: week, week_sc: week, show_level: level })
