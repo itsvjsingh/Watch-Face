@@ -18,11 +18,11 @@ Q = 4                        # drawn 4x, then scaled down
 SOURCES = [10682624, 10682625, 10682627]   # T-Rex 3 Pro (44mm), Zepp's device list
 WEEK = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
 SAMPLE = dict(hour="08", minute="36", day="29", month="08", week=1, STEP="8034", CAL="650", HEART="108",
-              BATTERY="80", DISTANCE="21.2", READINESS="68", ALTITUDE="800", WEATHER_CURRENT="22",
+              BATTERY="80", DISTANCE="21.2", ALTITUDE="800", WEATHER_CURRENT="22",
               SUN_RISE="06:12", SUN_SET="18:55")
 # the widest values, drawn to see that nothing runs into anything else
 WIDEST = dict(hour="24", minute="44", day="24", month="04", week=0, STEP="28444", CAL="4444", HEART="204",
-              BATTERY="100", DISTANCE="44.44", READINESS="100", ALTITUDE="4444", WEATHER_CURRENT="-24",
+              BATTERY="100", DISTANCE="44.44", ALTITUDE="4444", WEATHER_CURRENT="-24",
               SUN_RISE="04:44", SUN_SET="20:44")
 SAMPLE_PCT = dict(BATTERY=80, STEP=80)
 SUNNY, CLEAR_NIGHT = 3, 28
@@ -62,7 +62,7 @@ def fit(name, h):
     b = f.getbbox("0")
     return font(name, 100 * h * Q / (b[3] - b[1]))
 
-def glyph(name, text, h, w=None, sx=1.0, slant=0.0, outline=0, pad=1):
+def glyph(name, text, h, w=None, sx=1.0, slant=0.0, outline=0, pad=1, tail=0):
     """Mask of a text, digits h high; w = fixed cell width, sx = stretch, outline = line width."""
     f = fit(name, h)
     z = f.getbbox("0")
@@ -70,7 +70,8 @@ def glyph(name, text, h, w=None, sx=1.0, slant=0.0, outline=0, pad=1):
     x0, _, x1, _ = f.getbbox(text)
     tw, th = x1 - x0, base - top
     p = pad * Q
-    m = Image.new("L", (tw + 2 * p, th + 2 * p), 0)
+    low = round(th * tail)                    # room under the line, for a J
+    m = Image.new("L", (tw + 2 * p, th + 2 * p + low), 0)
     ImageDraw.Draw(m).text((p - x0, p - top), text, font=f, fill=255)
     if sx != 1:
         m = m.resize((round(m.width * sx), m.height), Image.LANCZOS)
@@ -83,7 +84,7 @@ def glyph(name, text, h, w=None, sx=1.0, slant=0.0, outline=0, pad=1):
     ink = m.getbbox()
     if ink and ink[2] - ink[0] > cw * Q + 2:
         raise ValueError(f"'{text}' is {(ink[2] - ink[0]) / Q:.0f} wide, its cell only {cw}: it would be cut off")
-    out = Image.new("L", (cw * Q, (h + 2 * pad) * Q), 0)
+    out = Image.new("L", (cw * Q, (h + 2 * pad) * Q + low), 0)
     out.paste(m, ((out.width - m.width) // 2, 0))
     return out
 
@@ -633,13 +634,12 @@ def face_log():
         f.wx(52, 352, 110, "#2a2a2a" if N else INK, INK, INK, 0 if N else 1.8)
         f.value("WEATHER_CURRENT", s, 354, 170, ex, ex["deg"])
         unit = lambda u: f.text(f"unit_{n}_{u}", C, u, 22, INK, pad=2)
-        rows = [("DISTANCE", "DISTANCE", unit("KM")), ("HEART RATE", "HEART", unit("BPM")), None, ("KCAL", "CAL", None)]
+        rows = [("DISTANCE", "DISTANCE", unit("KM")), ("HEART RATE", "HEART", unit("BPM")), ("STEPS", "STEP", None), ("KCAL", "CAL", None)]
         for i, r in enumerate(rows):
             y = 214 + i * 32
-            for lab, typ, u, k in ([(*r, {})] if r else [("READINESS", "READINESS", ex["pct"], dict(needs="READINESS")),
-                                                      ("STEPS", "STEP", None, dict(instead="READINESS"))]):
-                f.add("IMG", x=50, y=y, src=f.text(f"label_{n}_{typ}", C, lab, 22, INK, pad=2), **k)
-                f.value(typ, s, 296, y, ex, u, **k)
+            lab, typ, u = r
+            f.add("IMG", x=50, y=y, src=f.text(f"label_{n}_{typ}", C, lab, 22, INK, pad=2))
+            f.value(typ, s, 296, y, ex, u)
         sun_pair(f, s, ex, 26, INK, INK, (98, 357), (238, 357), gap=4, dy=0)
         m, d = mask(S, S)
         stroke(d, [(X0 + (X1 - X0) * i / 80, BASE - HIGH * math.sin(math.pi * i / 80)) for i in range(81)], 4 if N else 2)

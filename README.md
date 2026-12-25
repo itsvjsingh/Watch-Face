@@ -1,16 +1,22 @@
 # Watch faces for the Amazfit T-Rex 3 Pro 44mm
 
-![All four faces, normal and dim](previews/all-faces.png)
+![Faces 1 to 4, normal and dim](previews/all-faces.png)
+
+![Akash](previews/akash-watch.png)
 
 | Folder | Face | Shows |
 |---|---|---|
 | `faces/1-trail-block` | Trail Block | time, AM / PM, date, battery, steps, kcal, heart rate, weather, sunrise, sunset |
 | `faces/2-red-slash` | Red Slash | time, date, battery, steps (with a goal arc), heart rate, altitude, weather, sunrise, sunset |
 | `faces/3-neon-line` | Neon Line | time, date, battery, steps, kcal, heart rate, weather, sunrise, sunset |
-| `faces/4-field-log` | Field Log | time, date, battery, distance, heart rate, readiness, kcal, weather, sunrise, sunset, sun curve |
+| `faces/4-field-log` | Field Log | time, date, battery, distance, heart rate, steps, kcal, weather, sunrise, sunset, sun curve |
+| `faces/5-akash` | Akash | time, date, weather with high and low, steps, heart rate, battery, kcal, SpO2, UV, sun, moon and its phase |
 
 Every face has a dim always-on screen. The sun marks sunrise and the moon marks sunset. The weather icon turns into a
-moon on a clear night. If the watch does not give a face altitude or readiness, calories or steps take that place.
+moon on a clear night. If the watch does not give a face altitude, calories take that place.
+
+Akash follows the sky over the Mumbai region: the sun and moon move along their real paths, the moon has its real phase, and the
+scene follows the date (Christmas 18-25 Dec, New Year 26 Dec - 1 Jan, winter otherwise; more festivals and seasons to come).
 
 ## Put a face on the watch (no computer)
 
@@ -40,13 +46,16 @@ Choose the T-Rex 3 Pro 44mm if it asks. In the Zepp app open the watch's page, D
 
 ## Change a face
 
-The layout is in `tools/make_faces.py`. It rewrites everything in `faces/` and `previews/`, so do not edit those by hand.
+The layout is in `tools/make_faces.py`. It rewrites faces 1 to 4 and their `previews/`, so do not edit those by hand.
 
     pip install pillow
     python tools/make_faces.py
     node tools/check_faces.mjs
 
+Akash is made on its own: `python tools/akash/build.py` draws it, `python tools/akash/show.py` runs it in a stand-in watch,
+checks it over a year of dates and draws `previews/akash-watch.png` (needs `pip install numpy imagequant`).
+
 `previews/widest-values.png` shows each face with the longest values it can get, to spot overlaps.
 
-The fonts (Anton, Jost, Courier Prime, Inter) are under the SIL Open Font License, in `tools/fonts`.
+The fonts (Anton, Jost, Courier Prime, Inter, Barlow Condensed and others) are under the SIL Open Font License, in `tools/fonts`.
 `tools/shared` comes from Zepp's own watch face template.

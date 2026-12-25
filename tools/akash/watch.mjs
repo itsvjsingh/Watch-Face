@@ -1,0 +1,27 @@
+// A stand-in watch: runs the face's real code at given times and prints what is on the screen.
+//   node tools/akash/watch.mjs '["2026-12-25T21:45", ...]' [walk]      walk = one face left running through all the times
+import fs from 'node:fs'
+import vm from 'node:vm'
+const times = JSON.parse(process.argv[2]); const walk = process.argv[3] === 'walk'
+const names = p => new Proxy({}, { get: (_, k) => `${p}.${String(k)}` })
+const read = s => { const [d, h] = s.split('T'); const [year, month, day] = d.split('-').map(Number); const [hour, minute] = h.split(':').map(Number); return { year, month, day, hour, minute, week: new Date(Date.UTC(year, month - 1, day)).getUTCDay() || 7 } }
+const code = fs.readFileSync('faces/5-akash/watchface/index.js', 'utf8')
+function watch(s) {
+  const said = []; let made = []; let on = {}; let resume = null; const timers = new Map(); let id = 0
+  const clock = { ...read(s), event: names('event'), addEventListener(e, f) { on[e] = f } }
+  const hmUI = { widget: names('widget'), align: names('align'), show_level: names('show'), prop: names('prop'), data_type: names('type'), anim_status: names('anim'),
+    createWidget(type, o) {
+      if (type === 'widget.WIDGET_DELEGATE') { resume = o.resume_call; return {} }
+      const w = { type, o: { ...o }, on: true, anim: o.anim_status, getProperty(p) { return p === 'prop.ANIM_IS_STOP' ? w.anim === 'anim.STOP' : w.anim === 'anim.START' || w.anim === 'anim.RESUME' }, setProperty(p, v) { if (!made.includes(w)) throw new Error('changed after it was taken away'); if (p === 'prop.MORE') Object.assign(w.o, v); else if (p === 'prop.VISIBLE') w.on = v; else if (p === 'prop.ANIM_STATUS') { const ok = { 'anim.START': [undefined, 'anim.STOP'], 'anim.PAUSE': ['anim.START', 'anim.RESUME'], 'anim.RESUME': ['anim.PAUSE'], 'anim.STOP': ['anim.START', 'anim.RESUME'] }[v]; if (!ok.includes(w.anim)) throw new Error(v + ' after ' + w.anim); w.anim = v } else throw new Error('prop ' + p) } }
+      made.push(w); return w
+    },
+    deleteWidget(w) { if (!made.includes(w)) throw new Error('taken away twice'); made = made.filter(x => x !== w) } }
+  const timer = { createTimer(d, r, f) { timers.set(++id, f); return id }, stopTimer(i) { timers.delete(i) } }
+  let face; vm.runInNewContext(code, { hmUI, timer, hmSensor: { id: names('id'), createSensor: () => clock }, console: { log: m => said.push(m) }, WatchFace: f => { face = f } })
+  face.onInit(); face.build()
+  const shot = () => ({ time: { ...clock }, said: [...said], widgets: made.filter(w => w.on).map(w => ({ type: w.type, o: w.o, anim: w.anim })), all: made.length })
+  return { sleep() { made.forEach(w => { if (w.anim) w.anim = 'anim.STOP' }) }, shot, go(s) { Object.assign(clock, read(s)); on['event.MINUTEEND'](); resume() }, rest() { [...timers.values()].forEach(f => f()) }, end() { face.onDestroy() } }
+}
+const out = []
+if (walk) { const w = watch(times[0]); for (const t of times) { w.go(t); out.push(w.shot()); if (out.length % 3) w.rest(); if (out.length % 7 === 0) w.sleep() } w.rest(); out.push(w.shot()); w.end() } else for (const t of times) { const w = watch(t); out.push(w.shot()); w.end() }
+console.log(JSON.stringify(out))

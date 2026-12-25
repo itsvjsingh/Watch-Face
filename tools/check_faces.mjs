@@ -5,10 +5,10 @@ import vm from 'node:vm'
 
 const names = p => new Proxy({}, { get: (_, k) => `${p}.${String(k)}` })
 let bad = 0
-for (const face of fs.readdirSync('faces')) {
-  for (const newer of [true, false]) {        // a watch with, and one without, readiness and altitude
+for (const face of fs.readdirSync('faces').filter(f => f !== '5-akash')) {   // Akash has its own check: tools/akash/show.py
+  for (const newer of [true, false]) {        // a watch with, and one without, altitude
     const made = [], pics = new Set(), said = []
-    const missing = ['READINESS', 'ALTITUDE']
+    const missing = ['ALTITUDE']
     const hmUI = {
       widget: names('widget'), align: names('align'), show_level: names('show'), prop: names('prop'),
       data_type: new Proxy({}, { get: (_, k) => (!newer && missing.includes(k) ? undefined : `type.${String(k)}`) }),
