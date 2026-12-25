@@ -50,8 +50,8 @@ const phaseOf = (alt, hour) => (alt < -8 ? 'night' : alt < 0.4 ? (hour < 12 ? 'd
 const MOVES = {
   snow: { n: 16, x: 0, y: 0, fps: 10 },
   fire: { n: 20, x: 0, y: 0, fps: 10 },
-  torch: { n: 8, x: 270, y: 70, fps: 8 },
-  birds: { n: 8, x: 118, y: 76, fps: 8 }
+  torch: { n: 8, x: 176, y: 70, fps: 8 },
+  birds: { n: 8, x: 306, y: 82, fps: 8 }
 }
 const moveOf = (theme, phase) => {
   const dark = phase !== 'low' && phase !== 'day'

@@ -38,14 +38,22 @@ def sky(theme, ph):
     return im
 def snowcaps(im, rng, ys, p, k=.62):
     s = noise(rng, Z, Z, 9 * K, 5, .5); yy = np.arange(Z)[:, None] / K; d = yy - ys[None]; sl = np.convolve(np.gradient(ys), np.ones(9 * K) / (9 * K), "same"); sn = np.clip((s - .44 - d / 190 - .10 * np.sign(sl)[None]) * 7, 0, 1) * (d > 0) * (d < 80); return im * (1 - k * sn[..., None]) + col(p[5]) * k * sn[..., None]
+def middle(x=None, a_=88, b_=165):
+    """1 in the middle, 0 at the sides, where the sun and moon rise (left) and set (right): nothing tall may stand there."""
+    x = np.arange(Z) / K if x is None else np.asarray(x, float); q = np.clip((233 - a_ + 5 - abs(x - 238)) / (b_ - a_), 0, 1); return q * q * (3 - 2 * q)
+def low_ends(ys, floor, x0=None):
+    """The ridge with its peak brought to the middle and its ends let down to the horizon."""
+    if x0: ys = np.roll(ys, int(x0 * K) - int(np.argmin(ys)))
+    return floor + (ys - floor) * middle() + 2.5 * np.sin(np.arange(Z) / K / 17) * (1 - middle())
+def shift(pen, dx): pen.im = Image.fromarray(np.roll(np.array(pen.im), int(dx * K), 1)); return pen
 def hills(theme, ph, im):
     """Everything in front of the sun and moon, painted over im. Same picture every time for the same scene."""
     p = P[ph]; haze, front = p[3], p[4]; T = lambda d: mix(front, haze, d); dark = ph in ("night", "dusk", "dawn"); ln = []
     if theme == "christmas":
-        rng = np.random.default_rng(21); ys = [ridge(rng, 196, 92, 1.4)[::-1], ridge(rng, 212, 58)[::-1]]
+        rng = np.random.default_rng(21); ys = [low_ends(ridge(rng, 196, 92, 1.4)[::-1], 203, 262), low_ends(ridge(rng, 212, 58)[::-1], 211)]
         im = layer(im, ys[0], p[6], T(.62), 60); im = snowcaps(im, rng, ys[0], p); im = mist(im, rng, 190, 16, haze, .75); im = layer(im, ys[1], T(.34), T(.22), 40)
         im = pines(im, rng, lambda x: ys[1][int(np.clip(x * K, 0, Z - 1))] + 8, 12, 22, 5, T(.2), line=ln); im = mist(im, rng, 208, 12, haze, .55)
-        im = pines(im, rng, lambda x: 222 + 5 * N(x / 60) - 22 * abs(x / 233 - 1) ** 2, 24, 52, 11, front, line=ln)
+        im = pines(im, rng, lambda x: 234 + 3 * N(x / 60) - 12 * float(middle(x)), 22, 44, 11, front, line=ln)
         wall = Pen().poly([(210, 192), (228, 176), (246, 192)]).box(213, 191, 243, 210).im; roof = Pen().poly([(207, 193), (228, 174), (249, 193), (245, 193), (228, 179), (211, 193)]).im; win = Pen().box(219, 195, 225, 203).box(231, 195, 237, 203).im
         im = over(im, wall, mix(front, "#3a2418", .45)); im = over(im, roof, p[5]); im = over(im, win, "#ffd98f" if dark else "#e9c98f")
         if dark: g = np.array(win.filter(ImageFilter.GaussianBlur(9 * K / 2)), float) / 255 * 1.5; im = im * (1 - g[..., None].clip(0, .7)) + col("#ff9c3c") * g[..., None].clip(0, .7)
@@ -55,7 +63,7 @@ def hills(theme, ph, im):
         for row, (base, lo, hi, d) in enumerate(((214, 22, 64, .55), (226, 26, 88, .16))):
             x = -6.; q = Pen(); w2 = Pen(); w3 = Pen()
             while x < 470:
-                w = rng.uniform(13, 27); h = rng.uniform(lo, hi) * (1.35 if rng.random() < .14 else 1) * (.72 + .28 * abs(x / 233 - 1)); y = base - h; q.box(x, y, x + w, 300); kind = rng.integers(0, 6)
+                w = rng.uniform(13, 27); h = rng.uniform(lo, hi) * (1.35 if rng.random() < .14 else 1) * (.42 + .66 * float(middle(x + w / 2, 70, 190))); y = base - h; q.box(x, y, x + w, 300); kind = rng.integers(0, 6)
                 if kind == 0: q.poly([(x, y), (x + w / 2, y - w * .7), (x + w, y)])
                 elif kind == 1: q.box(x + w * .22, y - 6, x + w * .78, y); q.line([(x + w / 2, y - 6), (x + w / 2, y - 21)], .9)
                 elif kind == 2: q.poly([(x, y), (x + w, y - 9), (x + w, y)])
@@ -68,15 +76,15 @@ def hills(theme, ph, im):
             if dark: im = over(im, w2.im, "#ffcf8a", (.85, .45)[1 - row] if ph != "dawn" else .4); im = over(im, w3.im, "#bcd6ff", .7 if row else .3); ln.append(w2.im)
             if not row: im = mist(im, rng, 204, 14, haze if ph != "night" else "#5a4478", .6)
     else:
-        rng = np.random.default_rng(12); ys = [ridge(rng, 176, 60, .8), ridge(rng, 196, 52, .8)]; im = layer(im, ys[0], T(.8), T(.95), 55); im = mist(im, rng, 176, 14, haze, .7); im = layer(im, ys[1], T(.55), T(.8), 48); im = mist(im, rng, 194, 14, haze, .7)
-        x = np.arange(Z) / K; edge = np.interp(x, [0, 150, 205, 236, 262, 276, 392, 404, 425, 466], [260, 240, 206, 172, 150, 135, 133, 146, 172, 200]); r = np.random.default_rng(6); j = ridge(r, 0, 9, 1.6); hill = edge + j * np.clip(1 - np.exp(-abs(x - 334) / 45), .12, 1) + 3
+        rng = np.random.default_rng(12); DX = -94; ys = [low_ends(ridge(rng, 176, 60, .8), 201), low_ends(ridge(rng, 196, 52, .8), 208)]; im = layer(im, ys[0], T(.8), T(.95), 55); im = mist(im, rng, 176, 14, haze, .7); im = layer(im, ys[1], T(.55), T(.8), 48); im = mist(im, rng, 194, 14, haze, .7)
+        x = np.arange(Z) / K; edge = np.interp(x - DX, [94, 150, 205, 236, 262, 276, 392, 404, 425, 466, 500, 560], [262, 240, 206, 172, 150, 135, 133, 146, 172, 204, 236, 262]); r = np.random.default_rng(6); j = ridge(r, 0, 9, 1.6); hill = edge + j * np.clip(1 - np.exp(-abs(x - DX - 334) / 45), .12, 1) + 3
         im = layer(im, hill, T(.30), T(.52), 70); t = noise(rng, Z, Z, 14 * K, 6, .45); yy = np.arange(Z)[:, None] / K; d = yy - hill[None]; q = np.clip((t - .52) * 6, 0, 1) * (d > 1) * .35; im = im * (1 - q[..., None]) + col(T(.12)) * q[..., None]
         f = Pen().box(278, 118, 392, 140)                                         # the fort: worn walls, round bastions, a gate
         for xx in np.arange(278, 392, 6.2): f.box(xx, 114.6, xx + 3.6, 119)
         for xx, w, h in ((274, 15, 27), (322, 19, 33), (386, 15, 25)):
             f.poly([(xx - 1.6, 141), (xx, 139 - h), (xx + w, 139 - h), (xx + w + 1.6, 141)]); [f.box(z, 135 - h, z + 2.9, 140 - h) for z in np.arange(xx, xx + w - 1, 4.9)]
-        f.box(344, 104, 366, 119).poly([(342, 105), (355, 97), (368, 105)]); im = over(im, f.im, T(.16)); sh = np.array(f.im, float) / 255 * np.clip((noise(rng, Z, Z, 5 * K, 4) - .45) * 5, 0, 1) * .3; im = im * (1 - sh[..., None]) + col(T(.42)) * sh[..., None]
-        g = Pen().line([(331.5, 106), (331.5, 84)], .9).poly([(332, 84), (349, 88.5), (332, 93)]); im = over(im, g.im, mix("#e07a2a", front, .15 if not dark else .45)); wn = Pen().box(328.8, 116, 334.2, 124).box(299, 126, 301.6, 130.5).box(362, 109, 364.4, 113).box(349, 109, 351.4, 113).im
+        f.box(344, 104, 366, 119).poly([(342, 105), (355, 97), (368, 105)]); shift(f, DX); im = over(im, f.im, T(.16)); sh = np.array(f.im, float) / 255 * np.clip((noise(rng, Z, Z, 5 * K, 4) - .45) * 5, 0, 1) * .3; im = im * (1 - sh[..., None]) + col(T(.42)) * sh[..., None]
+        g = Pen().line([(331.5, 106), (331.5, 84)], .9).poly([(332, 84), (349, 88.5), (332, 93)]); shift(g, DX); im = over(im, g.im, mix("#e07a2a", front, .15 if not dark else .45)); wn = Pen().box(328.8, 116, 334.2, 124).box(299, 126, 301.6, 130.5).box(362, 109, 364.4, 113).box(349, 109, 351.4, 113); wn = shift(wn, DX).im
         im = over(im, wn, "#ffc46a" if dark else T(.02))
         if dark: gl = (np.array(wn.filter(ImageFilter.GaussianBlur(5 * K / 2)), float) / 255 * 1.6).clip(0, .6)[..., None]; im = im * (1 - gl) + col("#ff9130") * gl
         im = mist(im, rng, 206, 16, haze, .8); y3 = 226 - 10 * abs(x / 233 - 1) ** 2 + 4 * np.sin(x / 38); im = layer(im, y3, T(.05), front, 30); im = pines(im, rng, lambda v: y3[int(np.clip(v * K, 0, Z - 1))] + 6, 5, 17, 7, front, line=ln); ln = [f.im, g.im, wn]; ys = [ys[0], ys[1], hill]
@@ -207,7 +215,7 @@ def common(_):
     save(clear(np.array(q.resize((S, S), Image.LANCZOS), float), 64), "ring"); yy, xx = np.mgrid[0:28, 0:28] + .5; e = np.hypot(xx - 14, yy - 14); save(clear(rgba("#ffffff", np.maximum(np.clip(5 - e, 0, 1), .5 * np.exp(-(e / 7) ** 2)) * 255), 64), "now_n"); save(clear(rgba("#ffffff", np.clip(3.4 - e, 0, 1) * 255), 32), "now_d")
 def run(j): f, x = j; f(x)
 def write_app():
-    src = mf.ROOT / "faces" / "2-red-slash"; shutil.copy(src / "app.js", OUT); shutil.copytree(src / "shared", OUT / "shared", dirs_exist_ok=True); d = json.loads((src / "app.json").read_text()); d["app"].update(appId=1048105, appName="Akash", description="A living sky: sun, moon, seasons and festivals"); d["app"]["version"] = {"code": 2, "name": "1.0.1"}; d["i18n"]["en-US"]["appName"] = "Akash"; (OUT / "app.json").write_text(json.dumps(d, indent=2) + "\n")
+    src = mf.ROOT / "faces" / "2-red-slash"; shutil.copy(src / "app.js", OUT); shutil.copytree(src / "shared", OUT / "shared", dirs_exist_ok=True); d = json.loads((src / "app.json").read_text()); d["app"].update(appId=1048105, appName="Akash", description="A living sky: sun, moon, seasons and festivals"); d["app"]["version"] = {"code": 3, "name": "1.0.2"}; d["i18n"]["en-US"]["appName"] = "Akash"; (OUT / "app.json").write_text(json.dumps(d, indent=2) + "\n")
     (OUT / "watchface").mkdir(exist_ok=True); js = (mf.ROOT / "tools/akash/index.template.js").read_text(); at = {t: [[round(233 - Image.open(IMG / t / f"note_{l}/{i}.png").width / 2) for i in range(len(list((IMG / t / f"note_{l}").glob("*.png"))))] for l in "nd"] for t in THEMES if (IMG / t / "note_n").exists()}
     old = [l for l in js.splitlines() if l.startswith("const NOTE = {}")][0]; (OUT / "watchface/index.js").write_text(js.replace(old, "const NOTE = " + json.dumps(at)))
 if __name__ == "__main__":
