@@ -6,6 +6,8 @@
 
 ![Deep Sea](previews/deep-sea-watch.png)
 
+![Seven Days](previews/seven-days-watch.png)
+
 | Folder | Face | Shows |
 |---|---|---|
 | `faces/1-trail-block` | Trail Block | time, AM / PM, date, battery, steps, kcal, heart rate, weather, sunrise, sunset |
@@ -14,6 +16,7 @@
 | `faces/4-field-log` | Field Log | time, date, battery, distance, heart rate, steps, kcal, weather, sunrise, sunset, sun curve |
 | `faces/5-akash` | Akash | time, date, weather with high and low, steps, heart rate, battery, kcal, SpO2, UV, sun, moon and its phase |
 | `faces/6-deep-sea` | Deep Sea | a container ship by dawn, day, sunset and night; time, date, week, steps, kcal, heart rate and zone, SpO2, weather with high and low, UV, battery, sunrise, sunset |
+| `faces/7-seven-days` | Seven Days | a moving landscape for each day of the week, moonlit after dark; time with seconds, date, weather with high and low and the real phase of the Moon, UV, SpO2, heart rate, steps, distance, kcal, next sunrise or sunset, battery |
 
 Every face has a dim always-on screen. The sun marks sunrise and the moon marks sunset. The weather icon turns into a
 moon on a clear night. If the watch does not give a face altitude, calories take that place.
@@ -57,6 +60,9 @@ The layout is in `tools/make_faces.py`. It rewrites faces 1 to 4 and their `prev
 
 Deep Sea: `python tools/ship/build.py` makes it, `python tools/ship/show_ship.py` checks it. Its pictures come from a 3D model,
 `tools/ship/sea.py`, and `tools/ship/dim.py` for the dim screen (needs Blender's `bpy`).
+
+Seven Days: `python tools/week/build.py` makes it, `python tools/week/show_week.py` checks it. The photographers and the licences of
+their photos are in `tools/week/CREDITS.md`.
 
 Akash is made on its own: `python tools/akash/build.py` draws it, `python tools/akash/show.py` runs it in a stand-in watch,
 checks it over a year of dates and draws `previews/akash-watch.png` (needs `pip install numpy imagequant`).
