@@ -93,6 +93,17 @@ let stopper = null
 let paused = false
 let closed = false // the watch has put the face away: change nothing any more
 let clock = null
+let still = null // the time under water at rest
+let swaying = [] // the same four digits, moving
+let swayer = null
+let pose = null // the faint crests in dim
+let poseY = 0
+const PLACES = [['hour', 62], ['hour', 62 + 74], ['min', 256], ['min', 256 + 74]]
+const digitsNow = () => {
+  const h = clock ? clock.hour : 12
+  const m = clock ? clock.minute : 0
+  return [Math.floor(h / 10), h % 10, Math.floor(m / 10), m % 10]
+}
 let minute = null
 
 // one item the watch does not know must not leave the whole face black
@@ -163,7 +174,42 @@ const tell = what => {
     console.log('movement: ' + e)
   }
 }
+// the time under water sways twice through its pictures, then the watch's own still one takes over again
+const calm = () => {
+  if (swayer) timer.stopTimer(swayer)
+  swayer = null
+  if (still) still.setProperty(hmUI.prop.VISIBLE, true)
+  swaying.forEach(w => w.setProperty(hmUI.prop.VISIBLE, false))
+}
+const sway = () => {
+  calm()
+  if (!still) return
+  let n = 0
+  const show = () => {
+    const now = digitsNow()
+    swaying.forEach((w, i) => w.setProperty(hmUI.prop.MORE, { x: PLACES[i][1], y: 68, src: `wet_${PLACES[i][0]}/${n % 24}_${now[i]}.png` }))
+  }
+  show()
+  swaying.forEach(w => w.setProperty(hmUI.prop.VISIBLE, true))
+  still.setProperty(hmUI.prop.VISIBLE, false)
+  swayer = timer.createTimer(125, 125, () => {
+    if (closed) return
+    try {
+      n++
+      if (n >= 2 * 24) calm()
+      else show()
+    } catch (e) {
+      console.log('sway: ' + e)
+      calm()
+    }
+  })
+}
 const start = () => {
+  try {
+    sway()
+  } catch (e) {
+    console.log('sway: ' + e)
+  }
   try {
     if (stopper) timer.stopTimer(stopper)
     stopper = null
@@ -198,17 +244,26 @@ const draw = v => {
     const lv = l === 'n' ? v.level : Math.min(Math.ceil(55 / 2) - 1, Math.round(v.level / 2))
     const y = 100 + 4 * (l === 'n' ? lv : lv * 2) // where the water meets the glass
 
+    const big = path => Array.from({ length: 10 }, (_, i) => `${path}_${i}.png`)
+    const time = (h, m) => add(hmUI.widget.IMG_TIME, { hour_startX: 62, hour_startY: 68, hour_array: big(h), hour_zero: 1, hour_space: 0, hour_align: left, minute_startX: 256, minute_startY: 68, minute_array: big(m), minute_zero: 1, minute_space: 0, minute_follow: 0, minute_align: left, show_level: show })
     if (l === 'n') {
-      // the sky down to the horizon and the water below it move up and down together; what is off the screen is left out
+      // first the water, then the time as it looks through the water, then the sky over what stands out of it
+      for (let b = 0; b < 3; b++) if (y - 10 + b * 125 < 466) img(show, 0, y - 10 + b * 125, `water/${v.water}_${b}.png`)
+      still = time('wet_hour/0', 'wet_min/0')
+      const now = digitsNow()
+      swaying = PLACES.map(([who, px], i) => img(show, px, 68, `wet_${who}/0_${now[i]}.png`))
+      swaying.forEach(w => w.setProperty(hmUI.prop.VISIBLE, false)) // only while they move
       for (let b = 0; b < 3; b++) if (y - 330 + (b + 1) * 110 > 0) img(show, 0, y - 330 + b * 110, `sky/${v.sky}_${b}.png`)
       img(show, 0, 0, 'head.png')
-      for (let b = 0; b < 3; b++) if (y - 10 + b * 125 < 466) img(show, 0, y - 10 + b * 125, `water/${v.water}_${b}.png`)
-      // glints on the sea
-      moving = add(hmUI.widget.IMG_ANIM, { x: 0, y: y - 32, anim_path: v.night ? 'move_night' : 'move_day', anim_prefix: 'f', anim_ext: 'png', anim_fps: 8, anim_size: 24, repeat_count: 0, anim_repeat: true, anim_status: hmUI.anim_status ? hmUI.anim_status.START : 1, show_level: show })
     }
-    const big = who => Array.from({ length: 10 }, (_, i) => `${who}_${l}/${lv}_${i}.png`)
-    add(hmUI.widget.IMG_TIME, { hour_startX: 62, hour_startY: 68, hour_array: big('hour'), hour_zero: 1, hour_space: 0, hour_align: left, minute_startX: 256, minute_startY: 68, minute_array: big('min'), minute_zero: 1, minute_space: 0, minute_follow: 0, minute_align: left, show_level: show })
+    time(`hour_${l}/${lv}`, `min_${l}/${lv}`)
+    if (l === 'd') poseY = y - 32
+    if (l === 'd') pose = img(show, 0, y - 32, `pose/${digitsNow()[3] % 6}.png`)
     img(show, 0, y - 12, l === 'n' ? `rim/${v.water}.png` : 'rim/dim.png')
+    if (l === 'n') {
+      // the waves rolling over the time, and glints on the sea
+      moving = add(hmUI.widget.IMG_ANIM, { x: 0, y: y - 32, anim_path: `move/${v.water}`, anim_prefix: 'f', anim_ext: 'png', anim_fps: 10, anim_size: 30, repeat_count: 0, anim_repeat: true, anim_status: hmUI.anim_status ? hmUI.anim_status.START : 1, show_level: show })
+    }
     if (l === 'n') img(show, 0, 294, 'foot.png')
     img(show, 212, 68, `scale_${l}/${lv}.png`)
     if (l === 'n') add(hmUI.widget.IMG_TIME, { second_startX: 223, second_startY: y - 12, second_array: seq('sec', 10), second_zero: 1, second_space: 0, second_align: left, show_level: show })
@@ -281,12 +336,18 @@ WatchFace({
     } catch (e) {
       console.log('no clock: ' + e)
     }
+    clock = time
     let last = look(read(time))
     draw(last)
     start()
 
     const redraw = v => {
       last = { key: '' } // if the drawing fails, the next look at the watch tries again
+      if (swayer) timer.stopTimer(swayer)
+      swayer = null
+      still = null
+      swaying = []
+      pose = null
       moving = null // another picture: take the old one away and draw the new one
       const old = made
       made = []
@@ -302,12 +363,12 @@ WatchFace({
       try {
         const v = look(read(time))
         if (v.key !== last.key) redraw(v)
+        else if (pose) pose.setProperty(hmUI.prop.MORE, { x: 0, y: poseY, src: `pose/${digitsNow()[3] % 6}.png` })
       } catch (e) {
         console.log('picture not changed: ' + e)
       }
     }
     minute = () => update()
-    clock = time
     try {
       time.addEventListener(time.event.MINUTEEND, minute)
       hmUI.createWidget(hmUI.widget.WIDGET_DELEGATE, {
@@ -326,6 +387,7 @@ WatchFace({
     closed = true
     try {
       if (stopper) timer.stopTimer(stopper)
+      if (swayer) timer.stopTimer(swayer)
       if (clock && clock.removeEventListener) clock.removeEventListener(clock.event.MINUTEEND, minute)
     } catch (e) {
       console.log('' + e)
