@@ -9,7 +9,7 @@ const code = fs.readFileSync(`faces/${process.env.FACE || '5-akash'}/watchface/i
 function watch(s) {
   const said = []; let made = []; let on = {}; let resume = null; const timers = new Map(); let id = 0
   const clock = { ...read(s), event: names('event'), last: Number(process.env.HEART || 72), current: Number(process.env.STEPS || 8034), curAirIconIndex: process.env.WEATHER ? Number(process.env.WEATHER) : undefined, addEventListener(e, f) { on[e] = f } }
-  if (process.env.TODAY) Object.defineProperty(clock, 'today', { get: () => Array.from({ length: clock.hour * 60 + clock.minute }, (_, m) => { const h = m / 60; const b = (c, w, a) => a * Math.exp(-(((h - c) / w) ** 2)); return m % 97 === 0 ? 0 : Math.round(52 + (h > 6.2 && h < 23 ? 17 : 0) + b(7.1, 0.35, 78) + b(9.2, 0.5, 18) + b(13.4, 0.5, 22) + b(18.7, 0.42, 58) + 5 * Math.sin(m / 13) + 4 * Math.sin(m / 31)) }).filter((_, m) => m % Number(process.env.EVERY || 1) === 0) })
+  if (process.env.TODAY) Object.defineProperty(clock, 'today', { get: () => Array.from({ length: clock.hour * 60 + clock.minute }, (_, m) => { const h = m / 60; const b = (c, w, a) => a * Math.exp(-(((h - c) / w) ** 2)); return m % 97 === 0 ? 0 : Math.round(52 + (h > 6.2 && h < 23 ? 17 : 0) + b(7.1, 0.35, 78) + b(9.2, 0.5, 18) + b(13.4, 0.5, 22) + b(18.7, 0.42, 58) + 5 * Math.sin(m / 13) + 4 * Math.sin(m / 31)) }) })
   const hmUI = { widget: names('widget'), align: names('align'), show_level: names('show'), prop: names('prop'), data_type: names('type'), anim_status: names('anim'),
     createWidget(type, o) {
       if (type === 'widget.WIDGET_DELEGATE') { resume = o.resume_call; return {} }
