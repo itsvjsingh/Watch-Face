@@ -2,9 +2,10 @@
 No photo is used: every dot is worked out here."""
 import numpy as np,math; from scipy.ndimage import gaussian_filter,map_coordinates
 W=932; F=W/2/math.tan(math.radians(31))
-def wave(x,slow=6.):
+CALM=.35  # how much of its dim shape the still edge has under the rolling water
+def wave(x,slow=6.,k=None):
     """The water's edge on the glass. All but the slow part comes round every 148 dots, the step from digit to digit."""
-    q=2*math.pi/148; return slow*np.sin(x/118+1.2)+4.6*np.sin(q*x+.4)+1.3*np.sin(2*q*x+1.6)+.35*np.sin(5*q*x+2)
+    q=2*math.pi/148; k=CALM if k is None else k; return k*(slow*np.sin(x/118+1.2)+4.6*np.sin(q*x+.4)+1.3*np.sin(2*q*x+1.6)+.35*np.sin(5*q*x+2))
 LOOP=3.  # seconds after which the sea comes round again
 def ocean(n=1024,L=64.,wind=5.2,seed=3,amp=.115,t=0.):
     """Heights and slopes; most of the waves run towards the glass and to the right, as its edge does."""
