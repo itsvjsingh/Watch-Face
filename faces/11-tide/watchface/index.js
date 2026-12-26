@@ -302,7 +302,7 @@ const draw = v => {
     img(show, 0, y - 12, l === 'n' ? `rim/${v.water}.png` : 'rim/dim.png')
     if (l === 'n') {
       // the waves rolling over the time
-      film(y - 32, `move/${v.water}`, 10, 30, show)
+      film(y - 32, `move/${v.water}`, 8, 24, show)
     }
     if (l === 'n') img(show, 0, 294, 'foot.png')
     img(show, 212, 68, `scale_${l}/${lv}.png`)

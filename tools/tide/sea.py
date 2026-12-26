@@ -7,8 +7,8 @@ def wave(x,slow=6.):
     q=2*math.pi/148; return slow*np.sin(x/118+1.2)+4.6*np.sin(q*x+.4)+1.3*np.sin(2*q*x+1.6)+.35*np.sin(5*q*x+2)
 LOOP=3.  # seconds after which the sea comes round again
 def ocean(n=1024,L=64.,wind=5.2,seed=3,amp=.115,t=0.):
-    """Heights and slopes; most of the waves run towards the glass."""
-    r=np.random.default_rng(seed); k=np.fft.fftfreq(n,L/n)*2*math.pi; kx,ky=np.meshgrid(k,k); K=np.hypot(kx,ky); K[0,0]=1; lw=wind**2/9.81; wx,wy=math.cos(1.9),math.sin(1.9)
+    """Heights and slopes; most of the waves run towards the glass and to the right, as its edge does."""
+    r=np.random.default_rng(seed); k=np.fft.fftfreq(n,L/n)*2*math.pi; kx,ky=np.meshgrid(k,k); K=np.hypot(kx,ky); K[0,0]=1; lw=wind**2/9.81; wx,wy=math.cos(2.45),math.sin(2.45)
     P=np.exp(-1/(K*lw)**2)/K**4*(.25+((kx*wx+ky*wy)/K)**2)*np.exp(-(K*.012)**2); P[0,0]=0; w0=2*math.pi/LOOP; z=(r.normal(size=(n,n))+1j*r.normal(size=(n,n)))*np.sqrt(P)*(.62+.38*(kx*wx+ky*wy)/K)*np.exp(1j*np.round(np.sqrt(9.81*K)/w0)*w0*t); h=np.fft.ifft2(z); s=amp/h.real.std(); g=lambda q:np.fft.ifft2(q).real*s
     return g(z),g(1j*kx*z),g(1j*ky*z),L/n
 O=ocean()

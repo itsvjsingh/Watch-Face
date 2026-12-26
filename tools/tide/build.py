@@ -9,7 +9,7 @@ import imagequant, numpy as np
 HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE)); import life, sea, signs, tide
 sys.path.insert(0, str(HERE.parent / "week")); import build as k, icons
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
-ROOT = HERE.parents[1]; OUT = ROOT / "faces/11-tide"; k.IMG = IMG = OUT / "assets/trex3pro44"; W = sea.W; LAN = Image.LANCZOS; save, clear = k.save, k.clear; M = 4; PHASES, N, FPS, SWAY, TICK, SEAS = 16, 30, 10, 24, 62, 24
+ROOT = HERE.parents[1]; OUT = ROOT / "faces/11-tide"; k.IMG = IMG = OUT / "assets/trex3pro44"; W = sea.W; LAN = Image.LANCZOS; save, clear = k.save, k.clear; M = 4; PHASES, N, FPS, SWAY, TICK, SEAS = 16, 24, 8, 24, 62, 24
 F = ROOT / "tools/fonts"; info = lambda z: ImageFont.truetype(str(F / "sofia-sans-extra-condensed-latin-800-normal.woff2"), round(z)); BIG = ImageFont.truetype(str(F / "league-gothic-latin-wdth-normal.woff2"), 720); BIG.set_variation_by_axes([75])
 WHITE, YEL, SAND, SEA = (255, 255, 255), (255, 212, 64), (176, 164, 134), (120, 225, 240)
 # the big digits, in dots of 932: tops, height, width of a place; and in dots of the watch
@@ -54,10 +54,14 @@ def waves(i, tint, rim):
         save(clear(Image.fromarray(np.dstack([col, al * 255]).clip(0, 255).astype("u1"), "RGBA"), 0), f"move/{i}/f_{n}")
 def far(f):
     """The sea between the horizon and the glass, moving: one moment of it in every light."""
-    sea.O = sea.ocean(t=sea.LOOP * f / SEAS); Y = 2 * SKY; a, b = Y - 64, Y + 14; e = np.clip(Y + sea.wave(np.arange(W)) + .5 - np.arange(a, b)[:, None], 0, 1)
+    sea.O = sea.ocean(t=sea.LOOP * f / SEAS); Y = 2 * SKY; a, b = Y - 64, Y + 14; t = 2 * math.pi * f / SEAS; x = np.arange(W) / 2; still = 32 + sea.wave(x * 2.) / 2
+    # the swell of the edge goes on into the sea behind it, slanting away and getting lower towards the horizon
+    row = np.arange(a, b)[:, None].astype(float); near = np.clip((row - (Y - 60)) / 60, 0, 1); lift = lambda q: 2 * np.clip(still - 1 - crest(x, still, t + q), 0, None); swell = np.zeros((b - a, W)); back = (Y - row[:, 0]) / 60 * 2.6
+    for r_ in range(b - a): swell[r_] = lift(back[r_])
+    move = swell * near ** 1.25; slope = np.gradient(swell, axis=1) * near; e = np.clip(Y + sea.wave(np.arange(W)) + .5 - np.arange(a, b)[:, None], 0, 1)
     for i, (el, az, moon) in enumerate(SKIES):
         if FAR[i] != i: continue
-        im = sea.aces(sea.scene(Y, 3., az, el, moon, rows=(a, b)) * (.80 if el > 12 else 1)) * 255; save(imagequant.quantize_pil_image(half(np.dstack([im, e * 255])), dithering_level=0, max_colors=24, min_quality=0, max_quality=100), f"far/{i}/f_{f}")
+        raw = sea.scene(Y, 3., az, el, moon, rows=(a, b + 26)) * (.80 if el > 12 else 1); at = [np.arange(b - a)[:, None] + move, np.broadcast_to(np.arange(W), move.shape)]; im = np.stack([sea.map_coordinates(raw[..., c], at, order=1, mode="nearest") for c in range(3)], -1); im = sea.aces(im * np.clip(1 - 1.9 * slope, .55, 1.7)[..., None]) * 255; save(imagequant.quantize_pil_image(half(np.dstack([im, e * 255])), dithering_level=0, max_colors=24, min_quality=0, max_quality=100), f"far/{i}/f_{f}")
 def water(i):
     """The water from the edge down; the sky, drawn over it, gives it its edge."""
     el, moon = WATERS[i]; Y = 40; un, line = sea.scene(Y, 3., 200, el, moon)[1:]; im = np.dstack([sea.aces(un) * 255, np.full((W, W), 255.)])[Y - 20:Y - 20 + 2 * WATER]; g = np.array(half(im), float); g[..., :3] += grain[:WATER] * 1.6; q = clear(Image.fromarray(g.clip(0, 255).astype("u1"), "RGBA"), .6)
