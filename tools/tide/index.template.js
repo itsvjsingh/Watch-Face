@@ -102,11 +102,13 @@ let guest = null // the one of the two that is out now
 let kind = null // which one: its name, light, place and pictures
 const KINDS = @KINDS // width, height, pictures, how many beats each stays
 const LIGHTS = @LIGHTS // for each water: sun up, sun low or night
-const ORDER = ['orca', 'turtle', 'fish'] // another one each minute; the next smaller where the water is too low, birds where it is too low for all
+const ORDER = ['orca', 'turtle', 'fish'] // one minute in every four has a visitor; the next smaller where the water is too low, birds where it is too low for all
 const guestFor = v => {
   const t = clock || { hour: 12, minute: 0 }
   const line = @Y0 + @STEP * v.level
-  for (let i = (t.hour * 60 + t.minute) % 3; i < 3; i++) {
+  const four = Math.floor((t.hour * 60 + t.minute) / 4)
+  if ((t.hour * 60 + t.minute) % 4 !== (four * 3 + Math.floor(four / 5)) % 4) return null // only the water
+  for (let i = four % 3; i < 3; i++) {
     const [w, h, n, stay] = KINDS[ORDER[i]]
     const room = 334 - h - line - 8
     if (room >= 0) return { path: `life/${ORDER[i]}_${LIGHTS[v.water]}`, w, n, stay, y: Math.round(line + 8 + room * 0.4) }

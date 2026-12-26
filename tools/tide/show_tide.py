@@ -39,11 +39,14 @@ if __name__ == "__main__":
     if any(sum(x["type"] == "widget.IMG_ANIM" for x in s["widgets"]) != 2 for q_ in q for s in q_ if "widgets" in s): bad.append("not two moving pictures")
     mv = show.run(["2026-12-26T10:24"], TICKS=140); fr = [[w["o"]["src"] for w in s["widgets"] if w["o"].get("src", "").startswith("wet_")] for s in mv]; print("sways", sum(map(bool, fr)), "pictures long")
     if [len(x) for x in fr] != [4] * 96 + [0] * 45 or any(m["said"] for m in mv): bad.append(("sway", [len(x) for x in fr], mv[-1]["said"]))
-    seen = {}
-    for l in ("2026-12-26T13:03", "2026-12-26T13:04", "2026-12-26T13:05", "2026-12-26T17:42", "2026-12-26T18:00", "2027-08-19T18:30", "2026-12-26T19:25"):
-        z = [[w["o"] for w in s["widgets"] if w["o"].get("src", "").startswith("life/")] for s in show.run([l], TICKS=140)]; seen[l[11:]] = z[0][0]["src"].split("/")[1] if z[0] else "none"
-        if l != "2026-12-26T19:25" and ([len(x) for x in z] != [1] * 128 + [0] * 13 or z[127][0]["x"] < 455 or any(q_["y"] + (82 if "fish" in q_["src"] else 112) > 346 for x in z for q_ in x)): bad.append(("animal", l, [len(x) for x in z]))
-    print("animals", seen); names |= {f"life/{q_}_{l}/{f}.png" for q_, n_ in (("fish", 12), ("turtle", 16), ("orca", 16)) for l in "dln" for f in range(n_)} | {f"life/{q_}_{l}/{f}.png" for q_ in ("flamingo", "egret") for l in "dl" for f in range(16)}
+    def due(t): m = t.hour * 60 + t.minute; f = m // 4; return f % 3 if m % 4 == (f * 3 + f // 5) % 4 else None
+    day = [datetime(2026, 12, 26) + timedelta(minutes=i) for i in range(1440)]; seen = {}; many = sum(due(t) is not None for t in day); bad.extend([("visits a day", many)] if many != 360 else [])
+    T = [(t, ("orca", "turtle", "fish")[due(t)] if 12 <= t.hour < 14 else "flamingo" if t.hour == 17 else "none") if due(t) is not None else (t, "none") for t in day if (t.hour, t.minute) >= (17, 30) and t.hour == 17 or (12 <= t.hour < 14 and t.minute < 24) or (t.hour == 19 and t.minute < 12)] + [(datetime(2027, 8, 20, 8, m), "egret" if due(datetime(2027, 8, 20, 8, m)) is not None else "none") for m in range(12)]
+    out = [show.run([st(t)], TICKS=140) for t, _ in T]
+    for (t, want), run_ in zip(T, out):
+        z = [[w["o"] for w in s["widgets"] if w["o"].get("src", "").startswith("life/")] for s in run_]; got = z[0][0]["src"].split("/")[1].split("_")[0] if z[0] else "none"; seen[got] = seen.get(got, 0) + 1
+        if got != want or [len(x) for x in z] != ([1] * 128 + [0] * 13 if want != "none" else [0] * 141) or (z[0] and z[127][0]["x"] < 455) or any(q_["y"] + (82 if "fish" in q_["src"] else 112) > 346 for x in z for q_ in x) or run_[-1]["said"]: bad.append(("visitor", t, want, got))
+    print("visitors in", len(T), "minutes:", seen); names |= {f"life/{q_}_{l}/{f}.png" for q_, n_ in (("fish", 12), ("turtle", 16), ("orca", 16)) for l in "dln" for f in range(n_)} | {f"life/{q_}_{l}/{f}.png" for q_ in ("flamingo", "egret") for l in "dl" for f in range(16)}
     names |= {f"wet_{w}/{f}_{n}.png" for w in ("hour", "min") for f in range(24) for n in range(10)}
     bad += [n for n in names if not (show.IMG / n).exists()]; print("items at most", max(s["all"] for s in q[2][:-1]), "; steps off", round(off[0], 2), "; next turn off by at most", off[1], "minutes,", round(off[2], 2), "m")
     V = lambda s, **k: dict(show.VAL, STEP=s, **k); hi = V(28888, HEART=188, BATTERY=100, WEATHER_CURRENT=-18, SPO2=100)
