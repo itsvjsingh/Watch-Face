@@ -97,6 +97,21 @@ let clock = null
 let still = null // the time under water at rest
 let swaying = [] // the same four digits, moving
 let swayer = null
+let guest = null // the animal swimming past
+let kind = null // which one: its name, light, place and pictures
+const KINDS = @KINDS // width, height, pictures, how many beats each stays
+const LIGHTS = @LIGHTS // for each water: sun up, sun low or night
+const ORDER = ['orca', 'turtle', 'fish'] // another one each minute; the next smaller where the water is too low
+const guestFor = v => {
+  const t = clock || { hour: 12, minute: 0 }
+  const line = @Y0 + @STEP * v.level
+  for (let i = (t.hour * 60 + t.minute) % 3; i < 3; i++) {
+    const [w, h, n, stay] = KINDS[ORDER[i]]
+    const room = 334 - h - line - 8
+    if (room >= 0) return { path: `life/${ORDER[i]}_${LIGHTS[v.water]}`, w, n, stay, y: Math.round(line + 8 + room * 0.4) }
+  }
+  return null
+}
 const PLACES = [['hour', @HX], ['hour', @HX + @CELL], ['min', @MX], ['min', @MX + @CELL]]
 const digitsNow = () => {
   const h = clock ? clock.hour : 12
@@ -180,33 +195,48 @@ const calm = () => {
   swayer = null
   if (still) still.setProperty(hmUI.prop.VISIBLE, true)
   swaying.forEach(w => w.setProperty(hmUI.prop.VISIBLE, false))
+  if (guest) guest.setProperty(hmUI.prop.VISIBLE, false)
 }
-const sway = () => {
+const SWIM = 128 // beats an animal takes to cross
+const sway = v => {
   calm()
   if (!still) return
   let n = 0
   const show = () => {
     const now = digitsNow()
-    swaying.forEach((w, i) => w.setProperty(hmUI.prop.MORE, { x: PLACES[i][1], y: @DY, src: `wet_${PLACES[i][0]}/${n % @SWAY}_${now[i]}.png` }))
+    swaying.forEach((w, i) => w.setProperty(hmUI.prop.MORE, { x: PLACES[i][1], y: @DY, src: `wet_${PLACES[i][0]}/${(n / 2) % @SWAY}_${now[i]}.png` }))
   }
+  kind = guestFor(v)
+  const swim = () => guest.setProperty(hmUI.prop.MORE, { x: Math.round(kind.w * -0.55 + ((466 + kind.w * 0.55) * n) / SWIM), y: kind.y + Math.round(3 * Math.sin(n / 14)), src: `${kind.path}/${Math.floor(n / kind.stay) % kind.n}.png` })
   show()
   swaying.forEach(w => w.setProperty(hmUI.prop.VISIBLE, true))
   still.setProperty(hmUI.prop.VISIBLE, false)
+  if (kind) {
+    swim()
+    guest.setProperty(hmUI.prop.VISIBLE, true)
+  }
   swayer = timer.createTimer(@TICK, @TICK, () => {
     if (closed) return
     try {
       n++
-      if (n >= 2 * @SWAY) calm()
-      else show()
+      if (n >= (kind ? SWIM : 4 * @SWAY)) {
+        calm()
+        return
+      }
+      if (kind) swim()
+      if (n === 4 * @SWAY) {
+        still.setProperty(hmUI.prop.VISIBLE, true)
+        swaying.forEach(w => w.setProperty(hmUI.prop.VISIBLE, false))
+      } else if (n < 4 * @SWAY && n % 2 === 0) show()
     } catch (e) {
       console.log('sway: ' + e)
       calm()
     }
   })
 }
-const start = () => {
+const start = v => {
   try {
-    sway()
+    sway(v)
   } catch (e) {
     console.log('sway: ' + e)
   }
@@ -250,6 +280,8 @@ const draw = v => {
     if (l === 'n') {
       // first the water, then the time as it looks through the water, then the sky over what stands out of it
       for (let b = 0; b < 3; b++) if (y - 10 + b * 125 < 466) img(show, 0, y - 10 + b * 125, `water/${v.water}_${b}.png`)
+      guest = img(show, 0, @DY, 'none.png') // behind the time
+      guest.setProperty(hmUI.prop.VISIBLE, false)
       still = time('wet_hour/0', 'wet_min/0')
       const now = digitsNow()
       swaying = PLACES.map(([who, px], i) => img(show, px, @DY, `wet_${who}/0_${now[i]}.png`))
@@ -339,13 +371,14 @@ WatchFace({
     clock = time
     let last = look(read(time))
     draw(last)
-    start()
+    start(last)
 
     const redraw = v => {
       last = { key: '' } // if the drawing fails, the next look at the watch tries again
       if (swayer) timer.stopTimer(swayer)
       swayer = null
       still = null
+      guest = null
       swaying = []
       moving = [] // another picture: take the old one away and draw the new one
       const old = made
@@ -354,7 +387,7 @@ WatchFace({
       paused = false
       draw(v)
       last = v
-      start()
+      start(v)
     }
     // only by the minute and when the wrist comes up
     const update = () => {
@@ -373,7 +406,7 @@ WatchFace({
         resume_call() {
           if (closed) return
           update()
-          start()
+          start(last)
         }
       })
     } catch (e) {

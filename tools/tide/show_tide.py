@@ -37,8 +37,13 @@ if __name__ == "__main__":
     if any(x["anim"] not in ("anim.START", "anim.RESUME") for s in q[2][:-2] for x in s["widgets"] if x["type"] == "widget.IMG_ANIM"): bad.append("standing still when the wrist comes up")
     if any(x["anim"] in ("anim.START", "anim.RESUME") for x in q[2][-2]["widgets"] if x["type"] == "widget.IMG_ANIM"): bad.append("never stops")
     if any(sum(x["type"] == "widget.IMG_ANIM" for x in s["widgets"]) != 2 for q_ in q for s in q_ if "widgets" in s): bad.append("not two moving pictures")
-    mv = show.run(["2026-12-26T10:24"], TICKS=60); fr = [[w["o"]["src"] for w in s["widgets"] if w["o"].get("src", "").startswith("wet_")] for s in mv]; print("sways", sum(map(bool, fr)), "pictures long")
-    if [len(x) for x in fr] != [4] * 48 + [0] * 13 or any(m["said"] for m in mv): bad.append(("sway", [len(x) for x in fr], mv[-1]["said"]))
+    mv = show.run(["2026-12-26T10:24"], TICKS=140); fr = [[w["o"]["src"] for w in s["widgets"] if w["o"].get("src", "").startswith("wet_")] for s in mv]; print("sways", sum(map(bool, fr)), "pictures long")
+    if [len(x) for x in fr] != [4] * 96 + [0] * 45 or any(m["said"] for m in mv): bad.append(("sway", [len(x) for x in fr], mv[-1]["said"]))
+    seen = {}
+    for l in ("2026-12-26T13:03", "2026-12-26T13:04", "2026-12-26T13:05", "2026-12-26T18:40"):
+        z = [[w["o"] for w in s["widgets"] if w["o"].get("src", "").startswith("life/")] for s in show.run([l], TICKS=140)]; seen[l[11:]] = z[0][0]["src"].split("/")[1] if z[0] else "none"
+        if l < "2026-12-26T14" and ([len(x) for x in z] != [1] * 128 + [0] * 13 or z[127][0]["x"] < 455 or any(q_["y"] + (82 if "fish" in q_["src"] else 112) > 346 for x in z for q_ in x)): bad.append(("animal", l, [len(x) for x in z]))
+    print("animals", seen); names |= {f"life/{q_}_{l}/{f}.png" for q_, n_ in (("fish", 12), ("turtle", 16), ("orca", 16)) for l in "dln" for f in range(n_)}
     names |= {f"wet_{w}/{f}_{n}.png" for w in ("hour", "min") for f in range(24) for n in range(10)}
     bad += [n for n in names if not (show.IMG / n).exists()]; print("items at most", max(s["all"] for s in q[2][:-1]), "; steps off", round(off[0], 2), "; next turn off by at most", off[1], "minutes,", round(off[2], 2), "m")
     V = lambda s, **k: dict(show.VAL, STEP=s, **k); hi = V(28888, HEART=188, BATTERY=100, WEATHER_CURRENT=-18, SPO2=100)

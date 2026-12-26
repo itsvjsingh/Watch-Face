@@ -7,5 +7,7 @@ quoted in a Current Science paper, read from a search summary of it; N2, K2, P1 
 the npm package `@neaps/tide-predictor` over a year (about a minute, at most 4 minutes and 2 cm apart) and against the published times
 of one day (4 to 16 minutes apart). It knows nothing of wind, rain or air pressure. **For looking at only, not for navigation or safety.**
 
+The orca, the turtle and the fish are solid bodies worked out in `life.py`; no photo or bought model is used.
+
 The big digits are League Gothic and the words Sofia Sans Extra Condensed (both SIL Open Font License, texts in `tools/fonts`). The
 icons were drawn for this face in `signs.py`. The weather pictures and the Moon are those in `tools/week/CREDITS.md`.
