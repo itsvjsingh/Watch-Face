@@ -31,6 +31,8 @@ with ThreadPoolExecutor(4) as ex:
 for s, t in zip(q[0] + q[1], Y): check(s, t, True)
 for s, t in zip(q[2], L): check(s, t, True)
 for s, t in zip(q[3], Y): check(s, t, False)
+for e in (1, 5):   # the record by the minute or every five minutes: a whole day, each quarter of an hour just begun
+    d = [datetime(2026, 12, 26) + timedelta(minutes=15 * i + i % 15) for i in range(96)]; [check(x, t, True) for x, t in zip(show.run([st(t) for t in d], False, TODAY=1, EVERY=e), d)]
 if any(x["anim"] not in ("anim.START", "anim.RESUME") for s in q[2][:-1] for x in s["widgets"] if x["type"] == "widget.IMG_ANIM"): bad.append("standing still when the wrist comes up")
 if any(x["anim"] in ("anim.START", "anim.RESUME") for x in q[2][-1]["widgets"] if x["type"] == "widget.IMG_ANIM"): bad.append("never stops")
 bad += [n for n in names if not (show.IMG / n).exists()]; print("items at most", max(s["all"] for s in q[2]), "; the Earth's light against the real Sun at home: at most", round(worst, 1), "degrees off")

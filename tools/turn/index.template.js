@@ -51,13 +51,15 @@ const add = (type, options) => {
 }
 const read = time => ({ year: time.year, month: time.month, day: time.day, hour: time.hour, minute: time.minute })
 
-// ---------- the day's heart rate, from the watch's own record: one value a minute since midnight ----------
+// ---------- the day's heart rate, from the watch's own record since midnight ----------
+// Zepp says one value a minute; the watch seems to hand over one every five. The length of the record tells which.
+const spacing = (count, now) => [1, 5, 10, 30].reduce((a, b) => (Math.abs(count - now / b) < Math.abs(count - now / a) ? b : a))
 const LEVELS = @LEVELS
-const pulse = (all, slot) => {
+const pulse = (all, slot, gap) => {
   try {
     let sum = 0
     let n = 0
-    for (let m = slot * 15; m < slot * 15 + 15 && m < all.length; m++) {
+    for (let m = Math.ceil((slot * 15) / gap); m * gap < slot * 15 + 15 && m < all.length; m++) {
       if (all[m] > 30 && all[m] < 240) {
         sum += all[m]
         n++
@@ -79,6 +81,7 @@ const look = t => {
   const season = Math.sin(((d - 79.8) / 365.2422) * 2 * Math.PI) * 23.44
   const v = { slot: Math.floor((t.hour * 60 + t.minute) / 15), date: t.month * 100 + t.day, shift: SHIFT[t.month - 1][(new Date(Date.UTC(t.year, t.month - 1, t.day)).getUTCDay() + 6) % 7], season: season < -11.7 ? 0 : season > 11.7 ? 2 : 1, up: sunAlt(d) > 0, phase: Math.round(moonAge(d) * @PHASES) % @PHASES }
   v.key = Object.values(v).join()
+  v.now = t.hour * 60 + t.minute
   return v
 }
 
@@ -132,6 +135,7 @@ const draw = v => {
   } catch (e) {
     console.log('no record: ' + e)
   }
+  const gap = spacing(all.length, v.now)
   const img = (level, x, y, src) => add(hmUI.widget.IMG, { x, y, src, show_level: level })
 
   // l: n the normal screen, d the always-on one: the same things in the same places
@@ -156,7 +160,7 @@ const draw = v => {
 
     // the finished quarters of an hour, around the edge: midnight below, noon on top (not in dim)
     for (let i = 0; l === 'n' && i < v.slot; i++) {
-      const p = pulse(all, i)
+      const p = pulse(all, i, gap)
       if (p) img(level, @RINGX[i], @RINGY[i], `ring_${l}/${i}_${height(p)}.png`)
     }
     const a = ((v.slot + 0.5) / SLOTS) * 2 * Math.PI
