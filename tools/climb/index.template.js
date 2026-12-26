@@ -42,6 +42,9 @@ let stopper = null
 let paused = false
 let steps = {}
 let climb = [] // the pictures that follow the steps
+let closed = false // the watch has put the face away: change nothing any more
+let clock = null
+let minute = null
 
 // one item the watch does not know must not leave the whole face black
 const add = (type, options) => {
@@ -54,6 +57,14 @@ const add = (type, options) => {
     return null
   }
 }
+const gone = w => {
+  try {
+    if (w) hmUI.deleteWidget(w)
+  } catch (e) {
+    console.log('not taken away: ' + e)
+  }
+}
+const climber = (o, n) => climb.push([add(hmUI.widget.IMG, { x: o.x, y: o.y, src: `${o.dir}/${n}.png`, show_level: o.show }), o])
 const read = time => ({ year: time.year, month: time.month, day: time.day, hour: time.hour, minute: time.minute })
 
 // how far up: 0 at Camp 1, @LEVELS at the top
@@ -143,9 +154,8 @@ const draw = v => {
     const seconds = { second_startX: @SX, second_startY: @SY, second_array: seq('sec', 10), second_zero: 1, second_space: 0, second_follow: 0, second_align: left }
     add(hmUI.widget.IMG_TIME, { hour_startX: @HX, hour_startY: @TY, hour_array: seq(`hour_${l}`, 10), hour_zero: 1, hour_space: 0, hour_align: left, minute_startX: @MX, minute_startY: @TY, minute_array: seq(`min_${l}`, 10), minute_zero: 1, minute_space: 0, minute_follow: 0, minute_align: left, ...(l === 'n' ? seconds : {}), show_level: show })
     img(show, 0, @TOP, l === 'n' ? `mountain/${v.pic}.png` : 'ridge.png')
-    const a = img(show, @RX, @RY, `route_${l}/${up}.png`)
-    const b = img(show, 158, 308, `high_${l}/${up}.png`)
-    climb.push([a, n => ({ x: @RX, y: @RY, src: `route_${l}/${n}.png` })], [b, n => ({ x: 158, y: 308, src: `high_${l}/${n}.png` })])
+    climber({ x: @RX, y: @RY, dir: `route_${l}`, show }, up)
+    climber({ x: 158, y: 308, dir: `high_${l}`, show }, up)
 
     // the same weather with the sun by day and tonight's Moon after dark, whichever of the two the watch names
     const icon = i => {
@@ -198,6 +208,7 @@ WatchFace({
   onInit() {},
 
   build() {
+    closed = false
     let time = { year: 2026, month: 12, day: 25, hour: 12, minute: 0, event: {}, addEventListener() {} }
     try {
       time = hmSensor.createSensor(hmSensor.id.TIME)
@@ -214,26 +225,33 @@ WatchFace({
     start()
 
     const redraw = v => {
-      last = v
+      last = { key: '' } // if the drawing fails, the next look at the watch tries again
       moving = null // another picture: take the old one away and draw the new one
-      made.forEach(x => x && hmUI.deleteWidget(x))
+      const old = made
       made = []
+      old.forEach(gone)
       paused = false
       at = draw(v)
+      last = v
       start()
     }
-    // a hundred steps more: only the climber moves
+    // a hundred steps more: only the climber and the height are put in again
     const walk = () => {
       const n = level()
       if (n === at) return
-      try {
-        climb.forEach(([w, f]) => w && w.setProperty(hmUI.prop.MORE, f(n)))
-        at = n
-      } catch (e) {
-        console.log('climber not moved: ' + e)
-      }
+      const old = climb
+      climb = []
+      old.forEach(([w]) => {
+        made = made.filter(x => x !== w)
+        gone(w)
+      })
+      old.forEach(([, o]) => climber(o, n))
+      at = n
     }
+    // Only by the minute and when the wrist comes up. Never on a step: that call can come while the watch changes from the dim
+    // screen to the normal one, the likely reason for the black screen of 1.0.0.
     const update = () => {
+      if (closed) return
       try {
         const v = look(read(time))
         if (v.key === last.key) walk()
@@ -242,10 +260,13 @@ WatchFace({
         console.log('picture not changed: ' + e)
       }
     }
+    minute = () => update()
+    clock = time
     try {
-      time.addEventListener(time.event.MINUTEEND, update)
+      time.addEventListener(time.event.MINUTEEND, minute)
       hmUI.createWidget(hmUI.widget.WIDGET_DELEGATE, {
         resume_call() {
+          if (closed) return
           update()
           start()
         }
@@ -253,16 +274,13 @@ WatchFace({
     } catch (e) {
       console.log('no updates: ' + e)
     }
-    try {
-      steps.addEventListener(hmSensor.event.CHANGE, walk)
-    } catch (e) {
-      console.log('steps only by the minute: ' + e)
-    }
   },
 
   onDestroy() {
+    closed = true
     try {
       if (stopper) timer.stopTimer(stopper)
+      if (clock && clock.removeEventListener) clock.removeEventListener(clock.event.MINUTEEND, minute)
     } catch (e) {
       console.log('' + e)
     }
