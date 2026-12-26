@@ -97,11 +97,12 @@ let clock = null
 let still = null // the time under water at rest
 let swaying = [] // the same four digits, moving
 let swayer = null
-let guest = null // the animal swimming past
+let guests = {} // the animal swimming past and the birds flying past
+let guest = null // the one of the two that is out now
 let kind = null // which one: its name, light, place and pictures
-const KINDS = {"fish": [236, 82, 12, 1], "turtle": [150, 112, 16, 3], "orca": [250, 112, 16, 2]} // width, height, pictures, how many beats each stays
+const KINDS = {"fish": [236, 82, 12, 1], "turtle": [150, 112, 16, 3], "orca": [250, 112, 16, 2], "flamingo": [262, 112, 16, 1], "egret": [240, 112, 16, 1]} // width, height, pictures, how many beats each stays
 const LIGHTS = ["l", "l", "l", "l", "l", "d", "d", "d", "d", "d", "d", "d", "d", "n", "n", "n"] // for each water: sun up, sun low or night
-const ORDER = ['orca', 'turtle', 'fish'] // another one each minute; the next smaller where the water is too low
+const ORDER = ['orca', 'turtle', 'fish'] // another one each minute; the next smaller where the water is too low, birds where it is too low for all
 const guestFor = v => {
   const t = clock || { hour: 12, minute: 0 }
   const line = 100 + 4 * v.level
@@ -110,7 +111,10 @@ const guestFor = v => {
     const room = 334 - h - line - 8
     if (room >= 0) return { path: `life/${ORDER[i]}_${LIGHTS[v.water]}`, w, n, stay, y: Math.round(line + 8 + room * 0.4) }
   }
-  return null
+  if (LIGHTS[v.water] === 'n') return null
+  const bird = v.month >= 6 && v.month <= 10 ? 'egret' : 'flamingo' // the flamingos are at Mumbai from about November to May
+  const [w, , n, stay] = KINDS[bird]
+  return { path: `life/${bird}_${LIGHTS[v.water]}`, w, n, stay, y: 98, sky: true }
 }
 const PLACES = [['hour', 62], ['hour', 62 + 74], ['min', 256], ['min', 256 + 74]]
 const digitsNow = () => {
@@ -196,6 +200,7 @@ const calm = () => {
   if (still) still.setProperty(hmUI.prop.VISIBLE, true)
   swaying.forEach(w => w.setProperty(hmUI.prop.VISIBLE, false))
   if (guest) guest.setProperty(hmUI.prop.VISIBLE, false)
+  guest = null
 }
 const SWIM = 128 // beats an animal takes to cross
 const sway = v => {
@@ -207,6 +212,7 @@ const sway = v => {
     swaying.forEach((w, i) => w.setProperty(hmUI.prop.MORE, { x: PLACES[i][1], y: 68, src: `wet_${PLACES[i][0]}/${(n / 2) % 24}_${now[i]}.png` }))
   }
   kind = guestFor(v)
+  guest = kind ? (kind.sky ? guests.sky : guests.sea) : null
   const swim = () => guest.setProperty(hmUI.prop.MORE, { x: Math.round(kind.w * -0.55 + ((466 + kind.w * 0.55) * n) / SWIM), y: kind.y + Math.round(3 * Math.sin(n / 14)), src: `${kind.path}/${Math.floor(n / kind.stay) % kind.n}.png` })
   show()
   swaying.forEach(w => w.setProperty(hmUI.prop.VISIBLE, true))
@@ -280,14 +286,16 @@ const draw = v => {
     if (l === 'n') {
       // first the water, then the time as it looks through the water, then the sky over what stands out of it
       for (let b = 0; b < 3; b++) if (y - 10 + b * 125 < 466) img(show, 0, y - 10 + b * 125, `water/${v.water}_${b}.png`)
-      guest = img(show, 0, 68, 'none.png') // behind the time
-      guest.setProperty(hmUI.prop.VISIBLE, false)
+      guests.sea = img(show, 0, 68, 'none.png') // behind the time
+      guests.sea.setProperty(hmUI.prop.VISIBLE, false)
       still = time('wet_hour/0', 'wet_min/0')
       const now = digitsNow()
       swaying = PLACES.map(([who, px], i) => img(show, px, 68, `wet_${who}/0_${now[i]}.png`))
       swaying.forEach(w => w.setProperty(hmUI.prop.VISIBLE, false)) // only while they move
       for (let b = 0; b < 3; b++) if (y - 330 + (b + 1) * 110 > 0) img(show, 0, y - 330 + b * 110, `sky/${v.sky}_${b}.png`)
       film(y - 32, `far/${FAR[v.sky]}`, 8, 24, show) // the sea out to the horizon, behind the time
+      guests.sky = img(show, 0, 68, 'none.png')
+      guests.sky.setProperty(hmUI.prop.VISIBLE, false)
       img(show, 0, 0, 'head.png')
     }
     time(`hour_${l}/${lv}`, `min_${l}/${lv}`)
@@ -379,6 +387,7 @@ WatchFace({
       swayer = null
       still = null
       guest = null
+      guests = {}
       swaying = []
       moving = [] // another picture: take the old one away and draw the new one
       const old = made
