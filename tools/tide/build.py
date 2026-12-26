@@ -5,11 +5,11 @@
 import json, math, shutil, sys
 from multiprocessing import Pool
 from pathlib import Path
-import numpy as np
+import imagequant, numpy as np
 HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE)); import sea, signs, tide
 sys.path.insert(0, str(HERE.parent / "week")); import build as k, icons
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
-ROOT = HERE.parents[1]; OUT = ROOT / "faces/11-tide"; k.IMG = IMG = OUT / "assets/trex3pro44"; W = sea.W; LAN = Image.LANCZOS; save, clear = k.save, k.clear; M = 4; PHASES, N, FPS, SWAY, TICK, POSES = 16, 30, 10, 24, 125, 6
+ROOT = HERE.parents[1]; OUT = ROOT / "faces/11-tide"; k.IMG = IMG = OUT / "assets/trex3pro44"; W = sea.W; LAN = Image.LANCZOS; save, clear = k.save, k.clear; M = 4; PHASES, N, FPS, SWAY, TICK, SEAS = 16, 30, 10, 24, 125, 24
 F = ROOT / "tools/fonts"; info = lambda z: ImageFont.truetype(str(F / "sofia-sans-extra-condensed-latin-800-normal.woff2"), round(z)); BIG = ImageFont.truetype(str(F / "league-gothic-latin-wdth-normal.woff2"), 720); BIG.set_variation_by_axes([75])
 WHITE, YEL, SAND, SEA = (255, 255, 255), (255, 212, 64), (176, 164, 134), (120, 225, 240)
 # the big digits, in dots of 932: tops, height, width of a place; and in dots of the watch
@@ -27,6 +27,7 @@ for day in (355, 81, 172):
     tr = [(h / 20, *sun(day, h / 20)) for h in range(240, 480)]; at = lambda e: min(tr, key=lambda q: abs(q[1] - e))[2]; first = len(SKIES); SKIES += [(e, at(e), None) for e in ELS]
     PICS.append([[[e, i, i] for i, e in enumerate(ELS + HIGH)], [[e, first + i, i] for i, e in enumerate(ELS)] + [[e, len(ELS) + i, len(ELS) + i] for i, e in enumerate(HIGH)]])
 NIGHT = len(SKIES); SKIES += [(-20, 272, m) for m in NIGHTS]; WATERS = [(e, None) for e in ELS + HIGH] + [(-20, m) for m in NIGHTS]; NWATER = len(ELS + HIGH)
+FAR = [len(ELS) if len(ELS) <= i < len(ELS + HIGH) else i for i in range(len(SKIES))]   # under a high sun the sea looks the same
 half = lambda a, box=None: Image.fromarray(np.clip(a, 0, 255).astype("u1")).resize((466, a.shape[0] // 2), LAN)
 grain = np.random.default_rng(1).random((466, 466, 1)) - .5
 def sky(i):
@@ -40,22 +41,23 @@ def sky(i):
 def crest(x, still, t):
     q = lambda c, s, p: 2 * math.pi * c * x / 466 - s * t + p; roll = 26 - 4.6 * np.sin(q(2.6, 1, 0) + .5 * np.sin(q(2.6, 1, .6))) - 2.6 * np.sin(q(4.7, 1, 2)) - 1.2 * np.sin(q(8.3, 2, 4)); return still - 1 - np.logaddexp(0, (still - 1 - roll) / 1.6) * 1.6
 def waves(i, tint, rim):
-    """The water rolling along the glass, in front of the time, and glints out towards the horizon. Comes round again without a jump.
+    """The water rolling along the glass, in front of the time. Comes round again without a jump.
     The crests only rise over the still edge, where the digits change, so that edge never shows dry."""
-    w, h = 466, 52; r = np.random.default_rng(7); yy, xx = np.mgrid[0:h, 0:w].astype(float); x = np.arange(w); P = [(r.uniform(0, w), 1.5 + 27 * r.random() ** 1.3, r.uniform(0, 6.283), r.integers(1, 3), r.uniform(.4, 1)) for _ in range(150)]
-    still = 32 + sea.wave(x * 2.) / 2; night = WATERS[i][1] is not None; gain = .38 if night else 1
+    w, h = 466, 52; yy = np.mgrid[0:h, 0:w][0].astype(float); x = np.arange(w)
+    still = 32 + sea.wave(x * 2.) / 2
     for n in range(N):
-        t = 2 * math.pi * n / N; a = np.zeros((h, w))
-        edge = crest(x, still, t); e = yy - edge
-        for gx, gy, p, k_, b in P:
-            v = max(0, math.sin(k_ * t + p)) ** 5 * b
-            if v > .03: near = gy / 30; x0, x1 = max(0, int(gx) - 9), min(w, int(gx) + 10); y0_, y1 = max(0, int(gy) - 4), min(h, int(gy) + 5); a[y0_:y1, x0:x1] = np.maximum(a[y0_:y1, x0:x1], v * .75 * np.exp(-((xx - gx) / (1.4 + 2.6 * near)) ** 2 - ((yy - gy) / (.55 + .5 * near)) ** 2)[y0_:y1, x0:x1])
-        a = a * np.clip(-e - 1, 0, 1) * gain                                             # glints only on the sea behind
+        t = 2 * math.pi * n / N; edge = crest(x, still, t); e = yy - edge
         body = np.clip(e + .5, 0, 1) * np.clip(still[None] + 2 - yy + .5, 0, 1) * .60    # the raised water, clear enough to read the time through
         steep = np.clip(.75 - np.gradient(edge) * 1.6, .35, 1.25); line = np.exp(-((e - .9) / 1.25) ** 2) * .85 * steep; sheen = np.exp(-((e - 5) / 3.2) ** 2) * (e > 0) * .22 * steep; shade = np.exp(-((e + 1.8) / 1.5) ** 2) * .22 * (e < 0)
         al = np.zeros((h, w)); col = np.zeros((h, w, 3))
-        for q_, c in ((shade, np.zeros(3)), (body, tint * 1.12), (sheen, rim), (line, np.minimum(rim * 1.15, 255)), (a, np.array([240, 250, 255.]))): z = q_ + al * (1 - q_); col = (c * q_[..., None] + col * (al * (1 - q_))[..., None]) / np.maximum(z, 1e-4)[..., None]; al = z
+        for q_, c in ((shade, np.zeros(3)), (body, tint * 1.12), (sheen, rim), (line, np.minimum(rim * 1.15, 255))): z = q_ + al * (1 - q_); col = (c * q_[..., None] + col * (al * (1 - q_))[..., None]) / np.maximum(z, 1e-4)[..., None]; al = z
         save(clear(Image.fromarray(np.dstack([col, al * 255]).clip(0, 255).astype("u1"), "RGBA"), 0), f"move/{i}/f_{n}")
+def far(f):
+    """The sea between the horizon and the glass, moving: one moment of it in every light."""
+    sea.O = sea.ocean(t=sea.LOOP * f / SEAS); Y = 2 * SKY; a, b = Y - 64, Y + 14; e = np.clip(Y + sea.wave(np.arange(W)) + .5 - np.arange(a, b)[:, None], 0, 1)
+    for i, (el, az, moon) in enumerate(SKIES):
+        if FAR[i] != i: continue
+        im = sea.aces(sea.scene(Y, 3., az, el, moon, rows=(a, b)) * (.80 if el > 12 else 1)) * 255; save(imagequant.quantize_pil_image(half(np.dstack([im, e * 255])), dithering_level=0, max_colors=24, min_quality=0, max_quality=100), f"far/{i}/f_{f}")
 def water(i):
     """The water from the edge down; the sky, drawn over it, gives it its edge."""
     el, moon = WATERS[i]; Y = 40; un, line = sea.scene(Y, 3., 200, el, moon)[1:]; im = np.dstack([sea.aces(un) * 255, np.full((W, W), 255.)])[Y - 20:Y - 20 + 2 * WATER]; g = np.array(half(im), float); g[..., :3] += grain[:WATER] * 1.6; q = clear(Image.fromarray(g.clip(0, 255).astype("u1"), "RGBA"), .6)
@@ -67,11 +69,6 @@ def fixed(_):
     y = np.arange(466)[:, None]; g = lambda a, n: save(Image.fromarray(np.dstack([np.zeros((len(a), 466, 3)), np.broadcast_to(a * 255, (len(a), 466))]).round().astype("u1"), "RGBA"), n)
     g(.42 * np.clip((95 - y[:96]) / 95, 0, 1), "head"); g(.80 * np.clip((y[294:] - 295) / 85, 0, 1), "foot"); save(Image.new("RGBA", (8, 8), (0, 0, 0, 0)), "none")
     e = np.arange(-24, 40)[:, None] - sea.wave(np.arange(W))[None]; v = np.exp(-(e / 2.6) ** 2) + .20 * np.exp(-np.clip(e, 0, None) / 12) * (e > 0) * np.clip((38 - np.arange(-24, 40)[:, None]) / 14, 0, 1); save(clear(half(np.dstack([np.broadcast_to(np.array([.42, .80, .92]) * 255, v.shape + (3,)), v.clip(0, 1) * 255])), 0), "rim/dim")
-def poses(k):
-    """Dim: two fainter crests behind the edge of the water, another pose each minute."""
-    x = np.arange(W) / 2; still = 32 + sea.wave(x * 2.) / 2; yy = np.arange(104)[:, None] / 2; a = np.zeros((104, W))
-    for lag, rise, g in ((0, 0, .62), (1.5, 3.5, .34)): e = crest(x, still, 2 * math.pi * k / POSES - lag) - rise; lift = np.clip((still - e - 1.5) / 2.5, 0, 1); a = np.maximum(a, np.exp(-((yy - e) / .75) ** 2) * g * lift)
-    save(clear(half(np.dstack([np.broadcast_to(np.array([.36, .70, .84]) * 255, a.shape + (3,)), a * 255])), 0), f"pose/{k}")
 def big(ch):
     m = Image.new("L", (600, 1000)); d = ImageDraw.Draw(m); d.text((300, 900), ch, font=BIG, fill=255, anchor="ms"); b = d.textbbox((300, 900), ch if ch == "1" else "0", font=BIG, anchor="ms"); z = BIG.getbbox("0", anchor="ms"); w = round((CW - 22) * (b[2] - b[0]) / (z[2] - z[0])) if ch == "1" else CW - 22; g = m.crop((b[0], 900 + z[1], b[2], 900 + z[3])).resize((w, CAP), LAN); c = Image.new("L", (CW, 2 * DH)); c.paste(g, ((CW - w) // 2, CAP0 - 2 * DY)); return np.array(c, float) / 255
 def digits(j):
@@ -123,11 +120,11 @@ def texts(l):
 def weather(j): i, l, ph = j; im = icons.make(i, ((ph + .02) / PHASES) if ph is not None else .55).resize((40, 40), LAN); a = np.array(im, float); a[..., :3] *= 1 if l == "n" else .6; save(clear(Image.fromarray(a.astype("u1"), "RGBA")), f"weather_{l}/{i}" if ph is None else f"moon_{l}/{ph}_{i}")
 def run(j): return j[0](j[1])
 if __name__ == "__main__":
-    quick = "quick" in sys.argv; old = {str(f.relative_to(IMG)): f.read_bytes() for d in ("sky", "water", "rim", "move") for f in (IMG / d).rglob("*.png")} if quick else {}
+    quick = "quick" in sys.argv; old = {str(f.relative_to(IMG)): f.read_bytes() for d in ("sky", "water", "rim", "move", "far") for f in (IMG / d).rglob("*.png")} if quick else {}
     shutil.rmtree(OUT, ignore_errors=True); IMG.mkdir(parents=True); [((IMG / n).parent.mkdir(parents=True, exist_ok=True), (IMG / n).write_bytes(b)) for n, b in old.items()]
-    J = ([] if quick else [(sky, i) for i in range(len(SKIES))] + [(water, i) for i in range(len(WATERS))]) + [(fixed, 0)] + [(digits, (n, w, d)) for n in range(10) for w in ("hour", "min") for d in (0, 1)] + [(wet, (n, w)) for n in range(10) for w in ("hour", "min")] + [(poses, i) for i in range(POSES)] + [(scale, (i, 0)) for i in range(LEVELS)] + [(scale, (i, 1)) for i in range(0, LEVELS, DSTEP)] + [(texts, l) for l in "nd"] + [(weather, (i, l, None)) for l in "nd" for i in range(26)] + [(weather, (i, l, p)) for l in "nd" for i in (26, 27, 28) for p in range(PHASES)]
+    J = ([] if quick else [(sky, i) for i in range(len(SKIES))] + [(water, i) for i in range(len(WATERS))] + [(far, f) for f in range(SEAS)]) + [(fixed, 0)] + [(digits, (n, w, d)) for n in range(10) for w in ("hour", "min") for d in (0, 1)] + [(wet, (n, w)) for n in range(10) for w in ("hour", "min")] + [(scale, (i, 0)) for i in range(LEVELS)] + [(scale, (i, 1)) for i in range(0, LEVELS, DSTEP)] + [(texts, l) for l in "nd"] + [(weather, (i, l, None)) for l in "nd" for i in range(26)] + [(weather, (i, l, p)) for l in "nd" for i in (26, 27, 28) for p in range(PHASES)]
     with Pool(4) as q: q.map(run, J, 1)
     src = ROOT / "faces/2-red-slash"; shutil.copy(src / "app.js", OUT); shutil.copytree(src / "shared", OUT / "shared"); d = json.loads((src / "app.json").read_text()); d["app"].update(appId=1048111, version=dict(code=2, name="1.0.1"), appName="Tide", description="The time stands in the sea, and the water rises and falls over it with the tide at Mumbai"); d["i18n"]["en-US"]["appName"] = "Tide"; (OUT / "app.json").write_text(json.dumps(d, indent=2) + "\n"); js = (HERE / "index.template.js").read_text()
     waves = [[tide.SP[n], *[round(v, 4) for v in tide.C[n]], n] for n in ("M2", "S2", "N2", "K2", "K1", "O1", "P1", "Q1")]
-    for a, v in (("@WAVES", json.dumps(waves)), ("@Z0", tide.Z0), ("@PICS", json.dumps(PICS)), ("@NIGHTSKY", NIGHT), ("@NIGHTWATER", NWATER), ("@DATE", json.dumps(DATE)), ("@WIDE", json.dumps(WIDE)), ("@PHASES", PHASES), ("@LEVELS", LEVELS), ("@DSTEP", DSTEP), ("@STEP", STEP), ("@Y0", Y0), ("@HX", HX), ("@MX", MX), ("@DY", DY), ("@BAND", BAND), ("@SKY", SKY), ("@FPS", FPS), ("@SWAY", SWAY), ("@TICK", TICK), ("@POSES", POSES), ("@CELL", CW // 2), ("@SIZE", N)): js = js.replace(a, str(v))
+    for a, v in (("@WAVES", json.dumps(waves)), ("@Z0", tide.Z0), ("@PICS", json.dumps(PICS)), ("@NIGHTSKY", NIGHT), ("@NIGHTWATER", NWATER), ("@DATE", json.dumps(DATE)), ("@WIDE", json.dumps(WIDE)), ("@PHASES", PHASES), ("@LEVELS", LEVELS), ("@DSTEP", DSTEP), ("@STEP", STEP), ("@Y0", Y0), ("@HX", HX), ("@MX", MX), ("@DY", DY), ("@BAND", BAND), ("@SKY", SKY), ("@FPS", FPS), ("@SWAY", SWAY), ("@TICK", TICK), ("@SEAS", SEAS), ("@FAR", FAR), ("@SEAFPS", round(SEAS / sea.LOOP)), ("@CELL", CW // 2), ("@SIZE", N)): js = js.replace(a, str(v))
     (OUT / "watchface").mkdir(); (OUT / "watchface/index.js").write_text(js); fs = list(IMG.rglob("*.png")); print(len(fs), "pictures", sum(f.stat().st_size for f in fs) // 1024, "KB; skies", len(SKIES), "waters", len(WATERS))

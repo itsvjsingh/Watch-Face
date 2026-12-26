@@ -82,13 +82,14 @@ const nextTurn = min => {
 }
 
 const PICS = @PICS // for each season, morning and evening: the sun's height, its sky and its water
+const FAR = @FAR // the moving sea that goes with each sky
 const NIGHT = -7 // below this the Moon lights the sea
 const DATE = @DATE // where weekday, day and month stand, by month and weekday
 const WIDE = @WIDE // how wide the parts of the tide line are
 const every = f => Array.from({ length: 29 }, (_, i) => f(i))
 const MOVE_FOR = 6000 // milliseconds of movement each time the wrist comes up
 let made = []
-let moving = null
+let moving = [] // the far sea and the edge of the water
 let stopper = null
 let paused = false
 let closed = false // the watch has put the face away: change nothing any more
@@ -96,8 +97,6 @@ let clock = null
 let still = null // the time under water at rest
 let swaying = [] // the same four digits, moving
 let swayer = null
-let pose = null // the faint crests in dim
-let poseY = 0
 const PLACES = [['hour', @HX], ['hour', @HX + @CELL], ['min', @MX], ['min', @MX + @CELL]]
 const digitsNow = () => {
   const h = clock ? clock.hour : 12
@@ -153,27 +152,28 @@ const look = t => {
 }
 
 // The watch wants this order: start, pause, resume, pause ... (never start after pause)
-const stopped = () => {
+const stopped = w => {
   try {
-    return !!moving.getProperty(hmUI.prop.ANIM_IS_STOP)
+    return !!w.getProperty(hmUI.prop.ANIM_IS_STOP)
   } catch (e) {
     return false
   }
 }
-const isOn = () => {
+const isOn = w => {
   try {
-    return !!moving.getProperty(hmUI.prop.ANIM_IS_RUNINNG)
+    return !!w.getProperty(hmUI.prop.ANIM_IS_RUNINNG)
   } catch (e) {
     return !paused
   }
 }
-const tell = what => {
+const tell = (w, what) => {
   try {
-    moving.setProperty(hmUI.prop.ANIM_STATUS, hmUI.anim_status[what])
+    w.setProperty(hmUI.prop.ANIM_STATUS, hmUI.anim_status[what])
   } catch (e) {
     console.log('movement: ' + e)
   }
 }
+const film = (y, path, fps, size, level) => moving.push(add(hmUI.widget.IMG_ANIM, { x: 0, y, anim_path: path, anim_prefix: 'f', anim_ext: 'png', anim_fps: fps, anim_size: size, repeat_count: 0, anim_repeat: true, anim_status: hmUI.anim_status ? hmUI.anim_status.START : 1, show_level: level }))
 // the time under water sways twice through its pictures, then the watch's own still one takes over again
 const calm = () => {
   if (swayer) timer.stopTimer(swayer)
@@ -213,14 +213,15 @@ const start = () => {
   try {
     if (stopper) timer.stopTimer(stopper)
     stopper = null
-    if (!moving) return
-    if (paused && !stopped()) tell('RESUME')
+    moving = moving.filter(w => w)
+    if (!moving.length) return
+    if (paused) moving.forEach(w => stopped(w) || tell(w, 'RESUME'))
     paused = false
-    if (!isOn()) tell('START') // the watch itself stopped it while the screen was off
+    moving.forEach(w => isOn(w) || tell(w, 'START')) // the watch itself stopped it while the screen was off
     stopper = timer.createTimer(MOVE_FOR, 0, () => {
       timer.stopTimer(stopper)
       stopper = null
-      if (moving && isOn()) tell('PAUSE')
+      moving.forEach(w => isOn(w) && tell(w, 'PAUSE'))
       paused = true
     })
   } catch (e) {
@@ -254,15 +255,14 @@ const draw = v => {
       swaying = PLACES.map(([who, px], i) => img(show, px, @DY, `wet_${who}/0_${now[i]}.png`))
       swaying.forEach(w => w.setProperty(hmUI.prop.VISIBLE, false)) // only while they move
       for (let b = 0; b < 3; b++) if (y - @SKY + (b + 1) * @BAND > 0) img(show, 0, y - @SKY + b * @BAND, `sky/${v.sky}_${b}.png`)
+      film(y - 32, `far/${FAR[v.sky]}`, @SEAFPS, @SEAS, show) // the sea out to the horizon, behind the time
       img(show, 0, 0, 'head.png')
     }
     time(`hour_${l}/${lv}`, `min_${l}/${lv}`)
-    if (l === 'd') poseY = y - 32
-    if (l === 'd') pose = img(show, 0, y - 32, `pose/${digitsNow()[3] % @POSES}.png`)
     img(show, 0, y - 12, l === 'n' ? `rim/${v.water}.png` : 'rim/dim.png')
     if (l === 'n') {
-      // the waves rolling over the time, and glints on the sea
-      moving = add(hmUI.widget.IMG_ANIM, { x: 0, y: y - 32, anim_path: `move/${v.water}`, anim_prefix: 'f', anim_ext: 'png', anim_fps: @FPS, anim_size: @SIZE, repeat_count: 0, anim_repeat: true, anim_status: hmUI.anim_status ? hmUI.anim_status.START : 1, show_level: show })
+      // the waves rolling over the time
+      film(y - 32, `move/${v.water}`, @FPS, @SIZE, show)
     }
     if (l === 'n') img(show, 0, 294, 'foot.png')
     img(show, 212, @DY, `scale_${l}/${lv}.png`)
@@ -347,8 +347,7 @@ WatchFace({
       swayer = null
       still = null
       swaying = []
-      pose = null
-      moving = null // another picture: take the old one away and draw the new one
+      moving = [] // another picture: take the old one away and draw the new one
       const old = made
       made = []
       old.forEach(gone)
@@ -363,7 +362,6 @@ WatchFace({
       try {
         const v = look(read(time))
         if (v.key !== last.key) redraw(v)
-        else if (pose) pose.setProperty(hmUI.prop.MORE, { x: 0, y: poseY, src: `pose/${digitsNow()[3] % @POSES}.png` })
       } catch (e) {
         console.log('picture not changed: ' + e)
       }

@@ -82,13 +82,14 @@ const nextTurn = min => {
 }
 
 const PICS = [[[[-6, 0, 0], [-4, 1, 1], [-2, 2, 2], [-0.5, 3, 3], [1, 4, 4], [3, 5, 5], [5.5, 6, 6], [9, 7, 7], [14, 8, 8], [22, 9, 9], [34, 10, 10], [50, 11, 11], [70, 12, 12]], [[-6, 13, 0], [-4, 14, 1], [-2, 15, 2], [-0.5, 16, 3], [1, 17, 4], [3, 18, 5], [5.5, 19, 6], [9, 20, 7], [14, 8, 8], [22, 9, 9], [34, 10, 10], [50, 11, 11], [70, 12, 12]]], [[[-6, 0, 0], [-4, 1, 1], [-2, 2, 2], [-0.5, 3, 3], [1, 4, 4], [3, 5, 5], [5.5, 6, 6], [9, 7, 7], [14, 8, 8], [22, 9, 9], [34, 10, 10], [50, 11, 11], [70, 12, 12]], [[-6, 21, 0], [-4, 22, 1], [-2, 23, 2], [-0.5, 24, 3], [1, 25, 4], [3, 26, 5], [5.5, 27, 6], [9, 28, 7], [14, 8, 8], [22, 9, 9], [34, 10, 10], [50, 11, 11], [70, 12, 12]]], [[[-6, 0, 0], [-4, 1, 1], [-2, 2, 2], [-0.5, 3, 3], [1, 4, 4], [3, 5, 5], [5.5, 6, 6], [9, 7, 7], [14, 8, 8], [22, 9, 9], [34, 10, 10], [50, 11, 11], [70, 12, 12]], [[-6, 29, 0], [-4, 30, 1], [-2, 31, 2], [-0.5, 32, 3], [1, 33, 4], [3, 34, 5], [5.5, 35, 6], [9, 36, 7], [14, 8, 8], [22, 9, 9], [34, 10, 10], [50, 11, 11], [70, 12, 12]]]] // for each season, morning and evening: the sun's height, its sky and its water
+const FAR = [0, 1, 2, 3, 4, 5, 6, 7, 8, 8, 8, 8, 8, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39] // the moving sea that goes with each sky
 const NIGHT = -7 // below this the Moon lights the sea
 const DATE = [[[186, 227, 252], [183, 224, 249], [186, 227, 252], [184, 225, 250], [181, 222, 247], [183, 224, 249], [184, 225, 250]], [[185, 226, 251], [183, 224, 249], [185, 226, 251], [183, 224, 249], [180, 221, 246], [182, 223, 248], [184, 225, 250]], [[183, 224, 249], [180, 221, 246], [182, 223, 248], [181, 222, 247], [177, 218, 243], [179, 220, 245], [181, 222, 247]], [[184, 225, 250], [181, 222, 247], [184, 225, 250], [182, 223, 248], [179, 220, 245], [181, 222, 247], [183, 224, 249]], [[183, 224, 249], [180, 221, 246], [183, 224, 249], [181, 222, 247], [178, 219, 244], [180, 221, 246], [181, 222, 247]], [[186, 227, 252], [183, 224, 249], [186, 227, 252], [184, 225, 250], [181, 222, 247], [182, 223, 248], [184, 225, 250]], [[187, 228, 253], [184, 225, 250], [187, 228, 253], [185, 226, 251], [182, 223, 248], [184, 225, 250], [185, 226, 251]], [[184, 225, 250], [181, 222, 247], [183, 224, 249], [182, 223, 248], [178, 219, 244], [180, 221, 246], [182, 223, 248]], [[185, 226, 251], [183, 224, 249], [185, 226, 251], [183, 224, 249], [180, 221, 246], [182, 223, 248], [184, 225, 250]], [[184, 225, 250], [181, 222, 247], [184, 225, 250], [182, 223, 248], [179, 220, 245], [181, 222, 247], [182, 223, 248]], [[183, 224, 249], [181, 222, 247], [183, 224, 249], [181, 222, 247], [178, 219, 244], [180, 221, 246], [182, 223, 248]], [[184, 225, 250], [181, 222, 247], [184, 225, 250], [182, 223, 248], [179, 220, 245], [181, 222, 247], [182, 223, 248]]] // where weekday, day and month stand, by month and weekday
 const WIDE = {"n": 12, "colon": 7, "dot": 7, "m": 17, "HIGH": 44, "LOW": 39, "place": 41} // how wide the parts of the tide line are
 const every = f => Array.from({ length: 29 }, (_, i) => f(i))
 const MOVE_FOR = 6000 // milliseconds of movement each time the wrist comes up
 let made = []
-let moving = null
+let moving = [] // the far sea and the edge of the water
 let stopper = null
 let paused = false
 let closed = false // the watch has put the face away: change nothing any more
@@ -96,8 +97,6 @@ let clock = null
 let still = null // the time under water at rest
 let swaying = [] // the same four digits, moving
 let swayer = null
-let pose = null // the faint crests in dim
-let poseY = 0
 const PLACES = [['hour', 62], ['hour', 62 + 74], ['min', 256], ['min', 256 + 74]]
 const digitsNow = () => {
   const h = clock ? clock.hour : 12
@@ -153,27 +152,28 @@ const look = t => {
 }
 
 // The watch wants this order: start, pause, resume, pause ... (never start after pause)
-const stopped = () => {
+const stopped = w => {
   try {
-    return !!moving.getProperty(hmUI.prop.ANIM_IS_STOP)
+    return !!w.getProperty(hmUI.prop.ANIM_IS_STOP)
   } catch (e) {
     return false
   }
 }
-const isOn = () => {
+const isOn = w => {
   try {
-    return !!moving.getProperty(hmUI.prop.ANIM_IS_RUNINNG)
+    return !!w.getProperty(hmUI.prop.ANIM_IS_RUNINNG)
   } catch (e) {
     return !paused
   }
 }
-const tell = what => {
+const tell = (w, what) => {
   try {
-    moving.setProperty(hmUI.prop.ANIM_STATUS, hmUI.anim_status[what])
+    w.setProperty(hmUI.prop.ANIM_STATUS, hmUI.anim_status[what])
   } catch (e) {
     console.log('movement: ' + e)
   }
 }
+const film = (y, path, fps, size, level) => moving.push(add(hmUI.widget.IMG_ANIM, { x: 0, y, anim_path: path, anim_prefix: 'f', anim_ext: 'png', anim_fps: fps, anim_size: size, repeat_count: 0, anim_repeat: true, anim_status: hmUI.anim_status ? hmUI.anim_status.START : 1, show_level: level }))
 // the time under water sways twice through its pictures, then the watch's own still one takes over again
 const calm = () => {
   if (swayer) timer.stopTimer(swayer)
@@ -213,14 +213,15 @@ const start = () => {
   try {
     if (stopper) timer.stopTimer(stopper)
     stopper = null
-    if (!moving) return
-    if (paused && !stopped()) tell('RESUME')
+    moving = moving.filter(w => w)
+    if (!moving.length) return
+    if (paused) moving.forEach(w => stopped(w) || tell(w, 'RESUME'))
     paused = false
-    if (!isOn()) tell('START') // the watch itself stopped it while the screen was off
+    moving.forEach(w => isOn(w) || tell(w, 'START')) // the watch itself stopped it while the screen was off
     stopper = timer.createTimer(MOVE_FOR, 0, () => {
       timer.stopTimer(stopper)
       stopper = null
-      if (moving && isOn()) tell('PAUSE')
+      moving.forEach(w => isOn(w) && tell(w, 'PAUSE'))
       paused = true
     })
   } catch (e) {
@@ -254,15 +255,14 @@ const draw = v => {
       swaying = PLACES.map(([who, px], i) => img(show, px, 68, `wet_${who}/0_${now[i]}.png`))
       swaying.forEach(w => w.setProperty(hmUI.prop.VISIBLE, false)) // only while they move
       for (let b = 0; b < 3; b++) if (y - 330 + (b + 1) * 110 > 0) img(show, 0, y - 330 + b * 110, `sky/${v.sky}_${b}.png`)
+      film(y - 32, `far/${FAR[v.sky]}`, 8, 24, show) // the sea out to the horizon, behind the time
       img(show, 0, 0, 'head.png')
     }
     time(`hour_${l}/${lv}`, `min_${l}/${lv}`)
-    if (l === 'd') poseY = y - 32
-    if (l === 'd') pose = img(show, 0, y - 32, `pose/${digitsNow()[3] % 6}.png`)
     img(show, 0, y - 12, l === 'n' ? `rim/${v.water}.png` : 'rim/dim.png')
     if (l === 'n') {
-      // the waves rolling over the time, and glints on the sea
-      moving = add(hmUI.widget.IMG_ANIM, { x: 0, y: y - 32, anim_path: `move/${v.water}`, anim_prefix: 'f', anim_ext: 'png', anim_fps: 10, anim_size: 30, repeat_count: 0, anim_repeat: true, anim_status: hmUI.anim_status ? hmUI.anim_status.START : 1, show_level: show })
+      // the waves rolling over the time
+      film(y - 32, `move/${v.water}`, 10, 30, show)
     }
     if (l === 'n') img(show, 0, 294, 'foot.png')
     img(show, 212, 68, `scale_${l}/${lv}.png`)
@@ -347,8 +347,7 @@ WatchFace({
       swayer = null
       still = null
       swaying = []
-      pose = null
-      moving = null // another picture: take the old one away and draw the new one
+      moving = [] // another picture: take the old one away and draw the new one
       const old = made
       made = []
       old.forEach(gone)
@@ -363,7 +362,6 @@ WatchFace({
       try {
         const v = look(read(time))
         if (v.key !== last.key) redraw(v)
-        else if (pose) pose.setProperty(hmUI.prop.MORE, { x: 0, y: poseY, src: `pose/${digitsNow()[3] % 6}.png` })
       } catch (e) {
         console.log('picture not changed: ' + e)
       }
