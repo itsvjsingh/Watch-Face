@@ -228,6 +228,19 @@ const start = () => {
     console.log('movement: ' + e)
   }
 }
+// everything still: the screen went dim or off, or the picture changed while nobody was looking
+const rest = () => {
+  try {
+    if (stopper) timer.stopTimer(stopper)
+    stopper = null
+    calm()
+    moving = moving.filter(w => w)
+    moving.forEach(w => isOn(w) && tell(w, 'PAUSE'))
+    paused = true
+  } catch (e) {
+    console.log('rest: ' + e)
+  }
+}
 
 const draw = v => {
   const N = hmUI.show_level.ONLY_NORMAL
@@ -342,6 +355,7 @@ WatchFace({
     start()
 
     const redraw = v => {
+      const seen = !!(swayer || stopper) // the wrist came up a moment ago
       last = { key: '' } // if the drawing fails, the next look at the watch tries again
       if (swayer) timer.stopTimer(swayer)
       swayer = null
@@ -354,7 +368,8 @@ WatchFace({
       paused = false
       draw(v)
       last = v
-      start()
+      if (seen) start()
+      else rest() // a new picture alone never starts the waves: dim would pay for them unseen
     }
     // only by the minute and when the wrist comes up
     const update = () => {
@@ -374,6 +389,9 @@ WatchFace({
           if (closed) return
           update()
           start()
+        },
+        pause_call() {
+          if (!closed) rest()
         }
       })
     } catch (e) {
